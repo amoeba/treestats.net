@@ -105,7 +105,7 @@ read_secret() {
   if [ -r "$1" ]; then
     cat "$1"
   elif command -v sudo >/dev/null 2>&1; then
-    sudo -n cat "$1"
+    sudo -n cat "$1" || die "cannot read $1"
   else
     die "cannot read $1"
   fi
@@ -254,8 +254,6 @@ if [ "$UPLOAD" = "1" ]; then
 
   access_key_file="$BACKUP_CREDENTIALS_DIR/AWS_ACCESS_KEY_ID"
   secret_key_file="$BACKUP_CREDENTIALS_DIR/AWS_SECRET_ACCESS_KEY"
-  [ -e "$access_key_file" ] || die "missing $access_key_file"
-  [ -e "$secret_key_file" ] || die "missing $secret_key_file"
 
   AWS_ACCESS_KEY_ID="$(read_secret "$access_key_file")"
   AWS_SECRET_ACCESS_KEY="$(read_secret "$secret_key_file")"
