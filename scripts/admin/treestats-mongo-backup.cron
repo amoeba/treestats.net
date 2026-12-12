@@ -8,4 +8,5 @@ MAILTO=""
 #
 # The backup script sends a success email through msmtp to the `from` address
 # in /etc/msmtprc. Add NOTIFY_EMAIL=... above the cron line to override it.
+# Install backup_mongo.sh in /usr/local/bin.
 0 0 * * * root /usr/local/bin/backup_mongo.sh >> /var/log/dokku/mongo.mongo.backup.log 2>&1

@@ -36,15 +36,8 @@
 #   KEEP_LOCAL=0
 #   NOTIFY_EMAIL=
 #
-# The tools image is built once on the server from mongo-tools 100.20.1
-# (CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1) on top of the running
-# mongo image:
-#
-#   docker build --build-arg BASE_IMAGE=mongo:9.0.8 \
-#     -t treestats/mongo-tools:9.0.8-100.20.1-v1 .
-#
-# The resulting image has working binaries at /usr/local/bin/mongodump and
-# /usr/local/bin/mongorestore. The base image's /usr/bin/mongodump is not used.
+# If the tools image is missing, it is built from a pinned Dockerfile embedded
+# below, using the running Mongo container's image as its base.
 #
 # Schedule (9pm Pacific / midnight Eastern, matching the existing backups):
 #
@@ -57,6 +50,7 @@ umask 077
 
 SERVICE="${MONGO_SERVICE:-mongo}"
 TOOLS_IMAGE="${MONGO_TOOLS_IMAGE:-treestats/mongo-tools:9.0.8-100.20.1-v1}"
+TOOLS_VERSION=100.20.1
 OUT_DIR="${OUT_DIR:-/var/tmp}"
 S3_BUCKET="${S3_BUCKET:-treestats-backups}"
 AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-west-2}"
@@ -64,6 +58,9 @@ S3BACKUP_IMAGE="${S3BACKUP_IMAGE:-dokku/s3backup:0.20.0}"
 BACKUP_CREDENTIALS_DIR="${BACKUP_CREDENTIALS_DIR:-/var/lib/dokku/services/$SERVICE/$SERVICE/backup}"
 KEEP_LOCAL="${KEEP_LOCAL:-0}"
 NOTIFY_EMAIL="${NOTIFY_EMAIL:-}"
+work=""
+build_context=""
+partial=""
 
 # If no recipient was supplied, use the address msmtp already sends from. This
 # is readable only when the script runs as root, which is how cron invokes it.
@@ -114,6 +111,60 @@ read_secret() {
   fi
 }
 
+ensure_tools_image() {
+  if docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1; then
+    return
+  fi
+
+  build_context="$(mktemp -d "$OUT_DIR/.mongo-tools-build.XXXXXX")"
+  cat >"$build_context/Dockerfile" <<'DOCKERFILE'
+ARG BASE_IMAGE=mongo:9.0.8
+
+FROM golang:1.26.8-bookworm AS tools-build
+ARG TOOLS_VERSION=100.20.1
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+RUN git clone --depth 1 --branch "$TOOLS_VERSION" \
+  https://github.com/mongodb/mongo-tools.git .
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
+  ./make build -pkgs=mongodump,mongorestore
+
+FROM ${BASE_IMAGE}
+COPY --from=tools-build /src/bin/mongodump /usr/local/bin/mongodump
+COPY --from=tools-build /src/bin/mongorestore /usr/local/bin/mongorestore
+DOCKERFILE
+
+  printf 'building tools image %s from %s\n' "$TOOLS_IMAGE" "$image_ref" >&2
+  docker build \
+    --build-arg "BASE_IMAGE=$image_ref" \
+    --build-arg "TOOLS_VERSION=$TOOLS_VERSION" \
+    --file "$build_context/Dockerfile" \
+    --tag "$TOOLS_IMAGE" \
+    "$build_context" ||
+    die "could not build tools image '$TOOLS_IMAGE'"
+  docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1 ||
+    die "tools image '$TOOLS_IMAGE' was not created"
+  rm -rf "$build_context"
+  build_context=""
+}
+
+cleanup() {
+  if [ -n "$work" ]; then
+    rm -rf "$work"
+  fi
+  if [ -n "$build_context" ]; then
+    rm -rf "$build_context"
+  fi
+  if [ -n "$partial" ]; then
+    rm -f "$partial"
+  fi
+}
+
 notify_success() {
   [ -n "$NOTIFY_EMAIL" ] || return 0
 
@@ -148,16 +199,14 @@ notify_success() {
 }
 
 UPLOAD=1
+SHOW_VERSION=0
 case "${1:-}" in
   -h | --help)
     usage
     exit 0
     ;;
   --version)
-    command -v docker >/dev/null 2>&1 || die "docker not found"
-    docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1 ||
-      die "tools image '$TOOLS_IMAGE' not found; build it first"
-    exec docker run --rm --entrypoint /usr/local/bin/mongodump "$TOOLS_IMAGE" --version
+    SHOW_VERSION=1
     ;;
   --no-upload)
     UPLOAD=0
@@ -175,12 +224,13 @@ case "$KEEP_LOCAL" in
   *) die "KEEP_LOCAL must be 0 or 1" ;;
 esac
 
-for cmd in dokku docker python3 flock gzip; do
+for cmd in dokku docker python3 flock gzip mktemp; do
   command -v "$cmd" >/dev/null 2>&1 || die "$cmd not found"
 done
 
 mkdir -p "$OUT_DIR"
 [ -w "$OUT_DIR" ] || die "$OUT_DIR is not writable"
+trap cleanup 0
 
 status="$(dokku mongo:info "$SERVICE" --status 2>/dev/null || true)"
 [ "$status" = "running" ] ||
@@ -192,8 +242,11 @@ container_id="$(dokku mongo:info "$SERVICE" --id)"
 image_ref="$(docker inspect --format '{{.Config.Image}}' "$container_id")"
 [ -n "$image_ref" ] || die "could not read image of container $container_id"
 
-docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1 ||
-  die "tools image '$TOOLS_IMAGE' not found; build it first"
+ensure_tools_image
+
+if [ "$SHOW_VERSION" = "1" ]; then
+  exec docker run --rm --entrypoint /usr/local/bin/mongodump "$TOOLS_IMAGE" --version
+fi
 
 if [ "$UPLOAD" = "1" ]; then
   docker image inspect "$S3BACKUP_IMAGE" >/dev/null 2>&1 ||
@@ -246,13 +299,6 @@ else
   exec 9>"$OUT_DIR/.treestats-mongo-backup.lock"
 fi
 flock -n 9 || die "another mongo backup is already running"
-
-work=""
-cleanup() {
-  [ -n "$work" ] && rm -rf "$work"
-  rm -f "$partial"
-}
-trap cleanup 0
 
 printf 'service:     %s\ncontainer:   %s\nbase image:  %s\ntools image: %s\noutput:      %s\n\n' \
   "$SERVICE" "$container_id" "$image_ref" "$TOOLS_IMAGE" "$out" >&2
