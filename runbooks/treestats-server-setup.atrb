@@ -1109,7 +1109,7 @@ content:
       so the first cron run is fast.
     styles: {}
   children: []
-- id: 3dbd13af-2059-4c1b-94cc-4eb0653b6fb9
+- id: 02e28493-eefd-4ca9-abf1-b0891ac9a802
   type: script
   props:
     interpreter: bash
@@ -1516,6 +1516,7 @@ content:
       printf 'backup ok: s3://%s/%s\n' "$S3_BUCKET" "$key" >&2
       {% endraw %}
       BACKUP_SCRIPT
+      sudo sed -i '1{/^$/d;}' /usr/local/bin/backup_mongo.sh
 
       sudo chown root:root /usr/local/bin/backup_mongo.sh
       sudo chmod 0750 /usr/local/bin/backup_mongo.sh
