@@ -1,0 +1,1736 @@
+id: f9197502-ef10-47d6-8da0-31d763520537
+name: Provision treestats.net VPS
+version: 1
+forkedFrom: null
+content:
+- id: 0552f359-69c8-43ff-a53c-19101215b9c4
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 1
+    isToggleable: false
+  content:
+  - type: text
+    text: Provision a treestats.net VPS
+    styles: {}
+  children: []
+- id: c221bb9e-3f5a-424a-bd85-77b5023bf2e9
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'This runbook rebuilds the treestats.net production stack on a fresh Debian
+      13 VPS: base packages, an admin user, Dokku 0.38.34, MongoDB and Redis services,
+      the treestats-production app, S3 MongoDB and Redis backups, log rotation, Let''s
+      Encrypt TLS, and a smoke test. It follows the commands and configuration used
+      on the live treestats.net host.'
+    styles: {}
+  children: []
+- id: 695a8cb9-2519-48f8-b11d-f6a34d68b9dc
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: It is destructive. Change every value in the Configuration section before
+      running. The defaults use placeholder hostnames rather than production, so the
+      runbook cannot accidentally target treestats.net.
+    styles: {}
+  children: []
+- id: fdff3d83-b324-4334-aa3b-83426c3cd41c
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Prerequisites: a fresh Debian 13 VPS with root SSH access (key or password);
+      a local clone of amoeba/treestats.net with your SSH key loaded in the agent;
+      and DNS records for the primary and www domains that you can point at the new
+      host. TLS needs those DNS records.'
+    styles: {}
+  children: []
+- id: 230de42a-3868-49f9-932f-16069d01bf8f
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Configuration
+    styles: {}
+  children: []
+- id: ef8c2412-4bc4-4193-8cac-9bb8134df1d6
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Set the target and version variables. target_host is the SSH hostname or
+      IP; it must be reachable from this machine. primary_domain and www_domain are
+      the app vhosts and Let's Encrypt names. admin_ip is a placeholder for your own
+      public IP so fail2ban does not ban you.
+    styles: {}
+  children: []
+- id: 42ebe6f1-82f9-4390-a951-e85750283415
+  type: var
+  props:
+    name: target_host
+    value: vps.example.com
+  children: []
+- id: a5faf51c-de6e-4b18-b2c2-cca379ffc0a6
+  type: var
+  props:
+    name: server_hostname
+    value: treestats-production
+  children: []
+- id: 14bce0bb-ecc2-4f77-8ef2-b3e438c2df05
+  type: var
+  props:
+    name: admin_user
+    value: bryce
+  children: []
+- id: e8bbf50d-22ac-4ab6-85e1-7e3f5f792222
+  type: var
+  props:
+    name: admin_ip
+    value: 203.0.113.10
+  children: []
+- id: 35336974-762a-417f-84bd-8b40ebe5b077
+  type: var
+  props:
+    name: primary_domain
+    value: vps.example.com
+  children: []
+- id: d5daf479-2f56-4812-97af-c390e9d8ebc3
+  type: var
+  props:
+    name: www_domain
+    value: www.vps.example.com
+  children: []
+- id: '03984dd5-0c46-4901-bf9e-f7ad9e983ce5'
+  type: var
+  props:
+    name: letsencrypt_email
+    value: brycemecum@gmail.com
+  children: []
+- id: f161e46b-ff68-4117-ab86-0088b90580e3
+  type: var
+  props:
+    name: smtp_host
+    value: smtp.gmail.com
+  children: []
+- id: 44dc29ac-4baf-4ad1-aa56-d3836e78eec6
+  type: var
+  props:
+    name: smtp_port
+    value: '587'
+  children: []
+- id: 0daa87bf-8721-4e30-9a1c-203d22a887eb
+  type: var
+  props:
+    name: smtp_from
+    value: alerts@example.com
+  children: []
+- id: ab80850e-24bf-4ffe-a83c-eb8eae43c259
+  type: var
+  props:
+    name: smtp_user
+    value: alerts@example.com
+  children: []
+- id: cbdc378b-58b7-4cfa-8c79-5ddf0b3082e5
+  type: var
+  props:
+    name: app_name
+    value: treestats-production
+  children: []
+- id: 03e952c3-028f-463b-b036-8e07689aa805
+  type: var
+  props:
+    name: mongo_service
+    value: mongo
+  children: []
+- id: 7b146caa-e956-4ac4-a0da-0a50ebb6a870
+  type: var
+  props:
+    name: redis_service
+    value: redis
+  children: []
+- id: 033e3709-e070-4b54-87d6-9846f66cc039
+  type: var
+  props:
+    name: dokku_version
+    value: 0.38.34
+  children: []
+- id: f962c055-b517-442b-a15a-cde58ba05c87
+  type: var
+  props:
+    name: dokku_mongo_version
+    value: 2.7.0
+  children: []
+- id: 8c1c9adf-2e4e-4671-9757-62b5ae15c907
+  type: var
+  props:
+    name: dokku_redis_version
+    value: 2.7.0
+  children: []
+- id: b01cde76-d836-4383-84e9-5348c8b7f891
+  type: var
+  props:
+    name: dokku_letsencrypt_version
+    value: 0.25.2
+  children: []
+- id: 3c9987b3-5844-4c70-9d7a-3f597dda4d8b
+  type: var
+  props:
+    name: mongo_image_version
+    value: 9.0.8
+  children: []
+- id: 374b5777-9c27-4fab-bcf8-780e40b36c9e
+  type: var
+  props:
+    name: redis_image_version
+    value: 8.12.0
+  children: []
+- id: 27833e11-88b3-4f0a-bc7e-f90638b4d6fe
+  type: var
+  props:
+    name: s3_bucket
+    value: treestats-backups
+  children: []
+- id: eaabcfef-0919-439d-9a12-16082bb9cbb7
+  type: var
+  props:
+    name: aws_region
+    value: us-west-2
+  children: []
+- id: '0738b4e1-3e1b-43df-8833-e84f1d4da0b1'
+  type: var
+  props:
+    name: mongo_tools_image
+    value: treestats/mongo-tools:9.0.8-100.20.1-v1
+  children: []
+- id: aa8da6b9-1478-439e-944c-8223ba2a185e
+  type: var
+  props:
+    name: s3backup_image
+    value: dokku/s3backup:0.20.0
+  children: []
+- id: c8f6dcc4-de8e-4875-aa68-fe1ccb8f21a8
+  type: var
+  props:
+    name: admin_public_key
+    value: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJYbHF4UxNNaC+1/4hNEinr5NsfnmXF5Rw4dHywHL8my
+  children: []
+- id: b652adea-f8bd-43d2-9a8e-3d1b7cd9bef2
+  type: var
+  props:
+    name: github_actions_public_key
+    value: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIakL9sJUryKI4je9C76S6FY62Z3eomeBf1ZOI+bjuLs
+      github-actions-deploy
+  children: []
+- id: c16c0c93-280d-4a48-b84d-7881dfe4436b
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Optional secret. TREESTATS_SECRET is a Ruby expression, not a random value.
+      Copy it from the existing host with: dokku config:get treestats-production TREESTATS_SECRET.
+      Leave the local variable blank to skip plugin upload validation; if it is completely
+      unset, Atuin may log a missing-value warning for this block, and the script
+      treats the value as empty.'
+    styles: {}
+  children: []
+- id: d667cf86-3110-41f8-8ab3-7acb2c82caef
+  type: local-var
+  props:
+    name: treestats_secret
+    obscured: true
+  children: []
+- id: ee6f134a-b5e5-4301-a464-a506bf88b69c
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: S3 backup credentials. These are written to the mongo service's backup directory
+      in Dokku and read by backup_mongo.sh; they are not stored in this runbook. Use
+      an IAM key limited to the backup bucket. If either value is blank, the backup
+      block stops before changing cron.
+    styles: {}
+  children: []
+- id: fc5e6a30-863f-45b8-988d-5c763f2b9c36
+  type: local-var
+  props:
+    name: aws_access_key_id
+    obscured: true
+  children: []
+- id: 9fbcd1f4-25b3-4161-93f8-66246559884c
+  type: local-var
+  props:
+    name: aws_secret_access_key
+    obscured: true
+  children: []
+- id: 78765acc-f4b5-4351-8d9d-02d87c468b81
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Optional email. msmtp delivers root mail, unattended-upgrade notices, and
+      the backup success email. Set smtp_from, smtp_user, and smtp_password to enable
+      it; leave the password blank to skip. For Gmail, use an app password, not your
+      account password. The password is a local variable and is not stored in the
+      runbook.
+    styles: {}
+  children: []
+- id: 5325aba0-ff09-4554-893d-8f1b8d202721
+  type: local-var
+  props:
+    name: smtp_password
+    obscured: true
+  children: []
+- id: 387df8aa-9f74-4a63-ab39-7ec387633775
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Confirm target_host, server_hostname, and the domains. This runbook upgrades
+      packages, changes SSH, enables a firewall, and deploys an app.
+    styles: {}
+  children: []
+- id: aead8d18-967d-4bb8-9f6c-a1ccb490233f
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 9dff01a6-2e01-4e9c-8a16-f484752053ef
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Bootstrap as root
+    styles: {}
+  children: []
+- id: 629a1621-2f81-422a-bab8-37cee56cb5a8
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: The first phase connects as root on port 22. If root login uses a password,
+      Atuin will prompt for it. If your provider uses a different SSH port, update
+      both SSH Connect blocks and every 22/tcp rule in the hardening scripts before
+      running.
+    styles: {}
+  children: []
+- id: e6a5bb2d-a13a-48d3-91f1-e3773a825122
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: root
+    hostname: "{{ var.target_host }}"
+    port: 22
+  children: []
+- id: 6e05a8ff-1fc4-4aed-b4a2-b038655e1bc8
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Preflight checks
+    code: |
+      set -euo pipefail
+
+      echo "Target: {{ var.target_host }}"
+      echo "This machine: $(hostname) ($(hostname -I 2>/dev/null | awk '{print $1}'))"
+
+      . /etc/os-release
+      echo "OS: ${PRETTY_NAME:-unknown}"
+      if [[ "${ID:-}" != "debian" || "${VERSION_ID:-}" != "13" ]]; then
+        echo "WARNING: this runbook was built for Debian 13 (trixie); continuing anyway." >&2
+      fi
+
+      echo "Kernel: $(uname -r)"
+      echo "Memory: $(awk '/MemTotal/ {printf "%.1f GiB", $2/1024/1024}' /proc/meminfo)"
+      echo "Disk (/): $(df -h / | awk 'NR==2 {print $4 " free"}')"
+
+      PUBLIC_IP="$(curl -4fsS --max-time 10 https://ifconfig.me 2>/dev/null || true)"
+      echo "Public IPv4: ${PUBLIC_IP:-unknown}"
+
+      for domain in "{{ var.primary_domain }}" "{{ var.www_domain }}"; do
+        [ -n "$domain" ] || continue
+        resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+        echo "DNS $domain -> ${resolved:-<none>}"
+      done
+
+      echo
+      echo "If this is production, stop now and verify target_host and the domains."
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 18
+  children: []
+- id: ac44c9b7-058c-45e3-8091-94950c58b6a5
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Base OS and admin user
+    code: |
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+
+      apt-get update
+      apt-get -y -o Dpkg::Options::="--force-confold" full-upgrade
+      apt-get install -y -o Dpkg::Options::="--force-confold" --no-install-recommends \
+        ca-certificates curl wget gnupg lsb-release \
+        tmux vim sudo cron ufw fail2ban unattended-upgrades logrotate rsyslog sysstat \
+        bind9-dnsutils net-tools python3
+
+      timedatectl set-timezone America/New_York
+      hostnamectl set-hostname "{{ var.server_hostname }}"
+
+      PUBLIC_IP="$(curl -4fsS --max-time 10 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')"
+      if ! grep -qE "[[:space:]]{{ var.primary_domain }}([[:space:]]|$)" /etc/hosts; then
+        printf '%s\n' "$PUBLIC_IP {{ var.server_hostname }} {{ var.primary_domain }}" >> /etc/hosts
+      fi
+
+      ADMIN="{{ var.admin_user }}"
+      ADMIN_GROUP="$(id -gn "$ADMIN" 2>/dev/null || echo "$ADMIN")"
+
+      if ! id "$ADMIN" >/dev/null 2>&1; then
+        adduser --disabled-password --gecos "" "$ADMIN"
+        ADMIN_GROUP="$(id -gn "$ADMIN")"
+      fi
+      usermod -aG sudo "$ADMIN"
+
+      install -d -m 0700 -o "$ADMIN" -g "$ADMIN_GROUP" "/home/$ADMIN/.ssh"
+      printf '%s\n' {{ var.admin_public_key | shellquote }} > "/home/$ADMIN/.ssh/authorized_keys"
+      chown "$ADMIN:$ADMIN_GROUP" "/home/$ADMIN/.ssh/authorized_keys"
+      chmod 0600 "/home/$ADMIN/.ssh/authorized_keys"
+
+      printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$ADMIN" > "/etc/sudoers.d/$ADMIN"
+      chmod 0440 "/etc/sudoers.d/$ADMIN"
+      visudo -cf "/etc/sudoers.d/$ADMIN"
+
+      cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+      EOF
+
+      systemctl enable --now cron
+      systemctl enable --now unattended-upgrades
+
+      if [ -f /var/run/reboot-required ]; then
+        echo
+        echo "NOTE: a reboot is required. Finish the runbook, then reboot when convenient."
+      fi
+
+      echo
+      echo "Admin user '$ADMIN' is ready. Test SSH access from your machine before continuing:"
+      echo "  ssh $ADMIN@{{ var.target_host }}"
+      echo "  sudo -n true && echo sudo-ok"
+      echo "  docker ps"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 24
+  children: []
+- id: 282c3a78-134c-4cac-bd68-741bc6b9bc2f
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Ensure 2 GB swap (optional)
+    code: |
+      set -euo pipefail
+
+      if /sbin/swapon --show | grep -q .; then
+        /sbin/swapon --show
+        echo "Swap is already configured; leaving it alone."
+        exit 0
+      fi
+
+      if [ ! -f /swapfile ]; then
+        if command -v fallocate >/dev/null 2>&1; then
+          fallocate -l 2G /swapfile
+        else
+          dd if=/dev/zero of=/swapfile bs=1M count=2048 status=progress
+        fi
+        chmod 600 /swapfile
+        mkswap /swapfile
+      fi
+
+      /sbin/swapon /swapfile
+      grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+      /sbin/swapon --show
+      free -h
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 12
+  children: []
+- id: 3e94488a-c5bc-4b23-ad79-ac5c86cf11c8
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Install Dokku and plugins
+    code: |
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+
+      if ! command -v dokku >/dev/null 2>&1; then
+        cd /tmp
+        wget -q "https://dokku.com/install/v{{ var.dokku_version }}/bootstrap.sh" -O dokku-bootstrap.sh
+        DOKKU_TAG="v{{ var.dokku_version }}" bash dokku-bootstrap.sh
+      fi
+      dokku version
+
+      mkdir -p /etc/docker
+      if [ ! -f /etc/docker/daemon.json ]; then
+        printf '{\n  "live-restore": true\n}\n' > /etc/docker/daemon.json
+        systemctl restart docker
+      fi
+
+      install_plugin() {
+        local name="$1" url="$2" ref="$3"
+        if dokku plugin:list | awk '{print $1}' | grep -qx "$name"; then
+          echo "Plugin $name already installed"
+        else
+          dokku plugin:install "$url" --name "$name" --committish "$ref"
+        fi
+      }
+
+      install_plugin mongo https://github.com/dokku/dokku-mongo.git "{{ var.dokku_mongo_version }}"
+      install_plugin redis https://github.com/dokku/dokku-redis.git "{{ var.dokku_redis_version }}"
+      install_plugin letsencrypt https://github.com/dokku/dokku-letsencrypt.git "{{ var.dokku_letsencrypt_version }}"
+
+      usermod -aG docker "{{ var.admin_user }}"
+
+      if ! dokku ssh-keys:list | grep -q 'NAME="admin"'; then
+        printf '%s\n' {{ var.admin_public_key | shellquote }} | dokku ssh-keys:add admin
+      fi
+
+      if [ -n "{{ var.github_actions_public_key }}" ]; then
+        if ! dokku ssh-keys:list | grep -q 'NAME="github_actions"'; then
+          printf '%s\n' {{ var.github_actions_public_key | shellquote }} | dokku ssh-keys:add github_actions
+        fi
+      fi
+
+      dokku config:set --global CURL_CONNECT_TIMEOUT=90 CURL_TIMEOUT=600
+
+      dokku plugin:list
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 24
+  children: []
+- id: 227926d2-0a57-49f5-b273-68800119a8de
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Before hardening, verify the admin account works. In a local terminal run:
+      ssh {{ var.admin_user }}@{{ var.target_host }}. Then check sudo -n true and
+      docker ps. If that works, continue.'
+    styles: {}
+  children: []
+- id: 58f46ffe-3945-4399-bb56-96d3b26634fd
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 215f63e1-796f-4d95-ad08-88295e3738e3
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Harden the host
+    styles: {}
+  children: []
+- id: 21a81117-c9f9-4ac7-a7eb-a58050065f34
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: This phase switches to the admin account. Root SSH is disabled by the next
+      block.
+    styles: {}
+  children: []
+- id: 92a9db80-f834-4bd2-b665-acd4fd487187
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.target_host }}"
+    port: 22
+  children: []
+- id: 45826915-71ed-49a9-8815-72f3c0bb199b
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Harden SSH
+    code: |
+      set -euo pipefail
+
+      sudo tee /etc/ssh/sshd_config.d/00-hardening.conf >/dev/null <<'EOF'
+      PermitRootLogin no
+      PubkeyAuthentication yes
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitEmptyPasswords no
+      AuthenticationMethods publickey
+      MaxAuthTries 3
+      LoginGraceTime 20
+      MaxStartups 10:30:60
+      X11Forwarding no
+      AllowAgentForwarding no
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+      LogLevel VERBOSE
+      EOF
+
+      sudo sshd -t
+      sudo systemctl reload ssh
+      sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication|authenticationmethods|pubkeyauthentication)'
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 18
+  children: []
+- id: 24609f93-7ddf-4bdd-98cb-b47cdbe97c15
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Enable UFW and fail2ban
+    code: |
+      set -euo pipefail
+
+      sudo apt-get install -y ufw fail2ban
+
+      sudo ufw default deny incoming
+      sudo ufw default allow outgoing
+      sudo ufw allow 80/tcp comment 'HTTP / ACME'
+      sudo ufw allow 443/tcp comment 'HTTPS'
+      sudo ufw allow 22/tcp comment 'SSH (public, key-only)'
+      if command -v tailscale >/dev/null 2>&1; then
+        sudo ufw allow in on tailscale0 to any port 22 proto tcp comment 'SSH over Tailscale'
+      fi
+      sudo ufw --force enable
+      sudo ufw status verbose
+
+      CLIENT_IP="$(printf '%s' "${SSH_CLIENT:-}" | awk '{print $1}')"
+      IGNORE_IPS="127.0.0.1/8 ::1 {{ var.admin_ip }} 100.64.0.0/10"
+      if [ -n "$CLIENT_IP" ] && [ "$CLIENT_IP" != "{{ var.admin_ip }}" ]; then
+        IGNORE_IPS="$IGNORE_IPS $CLIENT_IP"
+      fi
+
+      sudo tee /etc/fail2ban/jail.local >/dev/null <<EOF
+      [DEFAULT]
+      bantime  = 1h
+      findtime = 10m
+      maxretry = 5
+      ignoreip = $IGNORE_IPS
+
+      [sshd]
+      enabled = true
+      backend = systemd
+      mode    = aggressive
+      EOF
+
+      sudo systemctl enable --now fail2ban
+      sudo systemctl restart fail2ban
+      sudo fail2ban-client status sshd
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 20
+  children: []
+- id: 4df0d00b-30c8-4665-b120-accb1e4c7165
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: fail2ban ignores localhost, the Tailscale range, admin_ip, and the address
+      of the current SSH client. Update admin_ip if your address changes.
+    styles: {}
+  children: []
+- id: f6395ba9-e10c-47fd-a65f-d963776a6a60
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Configure the app
+    styles: {}
+  children: []
+- id: f8647012-4923-4cfa-8d44-bef3a927a6ed
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: This creates the Dokku app, the MongoDB and Redis services, links them,
+      adds the domains, and sets SESSION_SECRET and the optional TREESTATS_SECRET.
+    styles: {}
+  children: []
+- id: db7b0e36-4fe6-473b-931d-e4ac57b7552e
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Create app and services
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      MONGO="{{ var.mongo_service }}"
+      REDIS="{{ var.redis_service }}"
+
+      if ! sudo dokku apps:list | awk '{print $1}' | grep -qx "$APP"; then
+        sudo dokku apps:create "$APP"
+      fi
+
+      sudo dokku network:set "$APP" bind-all-interfaces true
+
+      if ! sudo dokku mongo:exists "$MONGO" >/dev/null 2>&1; then
+        sudo dokku mongo:create "$MONGO" --image-version "{{ var.mongo_image_version }}"
+      fi
+
+      if ! sudo dokku redis:exists "$REDIS" >/dev/null 2>&1; then
+        sudo dokku redis:create "$REDIS" --image-version "{{ var.redis_image_version }}"
+      fi
+
+      if ! sudo dokku mongo:links "$MONGO" | awk '{print $1}' | grep -qx "$APP"; then
+        sudo dokku mongo:link "$MONGO" "$APP"
+      fi
+
+      if ! sudo dokku redis:links "$REDIS" | awk '{print $1}' | grep -qx "$APP"; then
+        sudo dokku redis:link "$REDIS" "$APP"
+      fi
+
+      sudo dokku domains:add "$APP" "{{ var.primary_domain }}" >/dev/null 2>&1 || true
+      if [ -n "{{ var.www_domain }}" ]; then
+        sudo dokku domains:add "$APP" "{{ var.www_domain }}" >/dev/null 2>&1 || true
+      fi
+      sudo dokku domains:set-global "{{ var.primary_domain }}"
+
+      if ! sudo dokku config:get "$APP" SESSION_SECRET >/dev/null 2>&1; then
+        sudo dokku config:set --no-restart "$APP" SESSION_SECRET="$(openssl rand -hex 64)"
+      fi
+
+      TREESTATS_SECRET_VALUE={{ var.treestats_secret | default('') | shellquote }}
+      if [ -n "$TREESTATS_SECRET_VALUE" ]; then
+        sudo dokku config:set --no-restart "$APP" TREESTATS_SECRET="$TREESTATS_SECRET_VALUE"
+      fi
+
+      sudo dokku git:set "$APP" deploy-branch main
+
+      for key in MONGO_URL REDIS_URL SESSION_SECRET; do
+        if [ -n "$(sudo dokku config:get "$APP" "$key")" ]; then
+          echo "$key: set"
+        else
+          echo "$key: MISSING" >&2
+          exit 1
+        fi
+      done
+      if [ -n "$(sudo dokku config:get "$APP" TREESTATS_SECRET || true)" ]; then
+        echo "TREESTATS_SECRET: set"
+      else
+        echo "TREESTATS_SECRET: not set (plugin upload validation disabled)"
+      fi
+
+      sudo dokku domains:report "$APP"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 24
+  children: []
+- id: 63ec0969-2294-44a6-9f25-81be1e9aaecb
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Deploy from this machine
+    styles: {}
+  children: []
+- id: 70ff2046-f317-4729-930d-cad4c4bf02f9
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Choose the treestats.net repository checkout in the Local Directory block.
+      The path is stored per user, so the block below is intentionally empty in the
+      file. Only committed changes are deployed, so commit before running. The push
+      uses your local SSH agent and the admin key that was added to Dokku.
+    styles: {}
+  children: []
+- id: aed11666-7cd1-430e-8a17-25bfd66aa0d9
+  type: local-directory
+  props: {}
+  children: []
+- id: b27499e1-b049-41db-bba5-4cf794c9a56f
+  type: host-select
+  props:
+    host: local
+  children: []
+- id: 9bd8db15-2986-4223-9d31-7b5b06bb05ec
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Push to Dokku
+    code: |
+      set -euo pipefail
+
+      if [ ! -f Gemfile ] || [ ! -f Procfile ]; then
+        echo "ERROR: current directory is not the treestats.net checkout: $(pwd)" >&2
+        echo "Set the Local Directory block above to the repository checkout." >&2
+        exit 1
+      fi
+
+      REMOTE_URL="dokku@{{ var.target_host }}:{{ var.app_name }}"
+
+      BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+      echo "Pushing $BRANCH to $REMOTE_URL as main"
+      git push "$REMOTE_URL" HEAD:main
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 20
+  children: []
+- id: 6efad2ea-a61e-476b-8635-09bfa0a180df
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.target_host }}"
+    port: 22
+  children: []
+- id: e4149d7d-e18b-45c1-82fa-b54a027a7c2d
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Scale and check health
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      sudo dokku ps:scale "$APP" web=1 clock=1 resque=1 sidekiq=1
+
+      code=000
+      for _ in $(seq 1 30); do
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -H 'Host: {{ var.primary_domain }}' http://127.0.0.1/up 2>/dev/null || true)"
+        [ -n "$code" ] || code=000
+        case "$code" in 200|301|302|308) break ;; esac
+        sleep 2
+      done
+      echo "Internal health check: HTTP $code"
+      case "$code" in 200|301|302|308) ;; *) echo "Health check failed" >&2; exit 1 ;; esac
+
+      sudo dokku ps:report "$APP"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 18
+  children: []
+- id: ed6be97a-2053-431f-be32-5b36855744f7
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: TLS and smoke test
+    styles: {}
+  children: []
+- id: 04f32a08-1add-45c4-8d6f-d9e0448b5e7c
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Before enabling TLS, both domains must resolve to the new host and ports
+      80 and 443 must be reachable. The next block prints the DNS answers. If they
+      do not match the host's public IPv4, fix DNS first.
+    styles: {}
+  children: []
+- id: e188df93-f3c7-4272-a31e-94aec4141a7b
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 59454076-9bff-4b63-a404-729a18820943
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Enable Let's Encrypt and HSTS
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      PRIMARY="{{ var.primary_domain }}"
+      WWW="{{ var.www_domain }}"
+
+      PUBLIC_IP="$(curl -4fsS --max-time 10 https://ifconfig.me 2>/dev/null || true)"
+      echo "Public IPv4: ${PUBLIC_IP:-unknown}"
+      for domain in "$PRIMARY" "$WWW"; do
+        [ -n "$domain" ] || continue
+        resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+        echo "DNS $domain -> ${resolved:-<none>}"
+      done
+
+      if [ -n "$PUBLIC_IP" ]; then
+        if ! getent ahostsv4 "$PRIMARY" | awk '{print $1}' | grep -qx "$PUBLIC_IP"; then
+          echo "WARNING: $PRIMARY does not resolve to $PUBLIC_IP. Let's Encrypt will fail until DNS is updated." >&2
+        fi
+      fi
+
+      sudo dokku letsencrypt:set "$APP" email "{{ var.letsencrypt_email }}"
+      sudo dokku letsencrypt:enable "$APP"
+      sudo dokku letsencrypt:cron-job --add
+      sudo dokku nginx:set "$APP" hsts true
+      sudo dokku nginx:set "$APP" hsts-include-subdomains true
+      sudo dokku nginx:set "$APP" hsts-max-age 15724800
+      sudo dokku proxy:build-config "$APP"
+
+      sudo dokku letsencrypt:list
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 22
+  children: []
+- id: 8dbb7989-0497-4f59-8072-7cc702c18a58
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Smoke test
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      PRIMARY="{{ var.primary_domain }}"
+      WWW="{{ var.www_domain }}"
+
+      check() {
+        url="$1"
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || true)"
+        [ -n "$code" ] || code=000
+        echo "$url -> $code"
+        case "$code" in 200|301|302|308) return 0 ;; *) return 1 ;; esac
+      }
+
+      check "https://$PRIMARY/up"
+      check "https://$PRIMARY/"
+      if [ -n "$WWW" ]; then
+        check "https://$WWW/up"
+      fi
+
+      echo
+      echo "HSTS header:"
+      curl -sS -D - -o /dev/null --max-time 20 "https://$PRIMARY/" | grep -i '^strict-transport-security:' || true
+
+      echo
+      sudo dokku ps:report "$APP"
+      sudo dokku letsencrypt:list
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 18
+  children: []
+- id: 66e246ed-5c09-40db-bc4f-ef40f1c01e97
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Email alerts (optional)
+    styles: {}
+  children: []
+- id: 8f86f342-e5ec-4fbd-af8f-94a8849deb5e
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Production uses msmtp for root mail, unattended-upgrade notices, and the
+      backup success email. Set smtp_from, smtp_user, and smtp_password to enable
+      it; leave the password blank to skip. The block installs msmtp-mta so cron and
+      unattended-upgrades can send through msmtp, writes /etc/msmtprc, and sends a
+      test message. Use an app password for Gmail.
+    styles: {}
+  children: []
+- id: d597f321-13b0-4f10-9593-0eb055d85925
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Configure msmtp email (optional)
+    code: |
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+
+      SMTP_HOST="{{ var.smtp_host }}"
+      SMTP_PORT="{{ var.smtp_port }}"
+      SMTP_FROM="{{ var.smtp_from }}"
+      SMTP_USER="{{ var.smtp_user }}"
+      SMTP_PASSWORD={{ var.smtp_password | default('') | shellquote }}
+
+      if [ -z "$SMTP_FROM" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASSWORD" ] || \
+         [ "$SMTP_FROM" = "alerts@example.com" ] || [ "$SMTP_USER" = "alerts@example.com" ]; then
+        echo "Skipping msmtp setup: set smtp_from, smtp_user, and smtp_password to enable email."
+        exit 0
+      fi
+
+      sudo apt-get install -y msmtp msmtp-mta
+      sudo install -m 0600 /dev/null /etc/msmtprc
+      sudo tee /etc/msmtprc >/dev/null <<EOF
+      defaults
+      auth on
+      tls on
+      tls_starttls on
+      tls_trust_file /etc/ssl/certs/ca-certificates.crt
+      logfile /var/log/msmtp.log
+      set_from_header on
+
+      account gmail
+      host $SMTP_HOST
+      port $SMTP_PORT
+      from $SMTP_FROM
+      user $SMTP_USER
+      password $SMTP_PASSWORD
+      account default : gmail
+      EOF
+      sudo chown root:root /etc/msmtprc
+      sudo chmod 0600 /etc/msmtprc
+
+      printf 'Subject: treestats msmtp test\n\nmsmtp is configured on %s.\n' "$(hostname)" | sudo msmtp "$SMTP_FROM"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 20
+  children: []
+- id: 8f821e4d-8499-438f-8617-416a3458af84
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Database backups
+    styles: {}
+  children: []
+- id: 36540de3-33a5-455b-86e4-a8042563111f
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: This installs production's /usr/local/bin/backup_mongo.sh and a nightly
+      root entry in /etc/cron.d/treestats-mongo-backup. The script takes a live, read-only
+      mongodump in a sidecar container, validates the gzip archive, uploads a tar.gz
+      to s3://<bucket>/mongo-<service>-<UTC timestamp>.tgz with dokku/s3backup, and
+      verifies the object with S3 HeadObject. It reads AWS credentials from Dokku's
+      mongo service backup directory, never from this runbook. The same block authenticates
+      the redis service and schedules its nightly S3 backup through the Dokku redis
+      plugin. The mongo tools image build is amd64-specific and is built during install
+      so the first cron run is fast.
+    styles: {}
+  children: []
+- id: 02e28493-eefd-4ca9-abf1-b0891ac9a802
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Configure database backups
+    code: |
+      set -euo pipefail
+
+      MONGO="{{ var.mongo_service }}"
+      REDIS="{{ var.redis_service }}"
+      S3_BUCKET="{{ var.s3_bucket }}"
+      AWS_REGION="{{ var.aws_region }}"
+      TOOLS_IMAGE="{{ var.mongo_tools_image }}"
+      S3BACKUP_IMAGE="{{ var.s3backup_image }}"
+
+      AWS_ACCESS_KEY_ID_VALUE={{ var.aws_access_key_id | default('') | shellquote }}
+      AWS_SECRET_ACCESS_KEY_VALUE={{ var.aws_secret_access_key | default('') | shellquote }}
+
+      if [ -z "$AWS_ACCESS_KEY_ID_VALUE" ] || [ -z "$AWS_SECRET_ACCESS_KEY_VALUE" ]; then
+        echo "ERROR: set aws_access_key_id and aws_secret_access_key in the Configuration section." >&2
+        exit 1
+      fi
+
+      sudo tee /usr/local/bin/backup_mongo.sh >/dev/null <<'BACKUP_SCRIPT'
+      {% raw %}
+      #!/bin/sh
+      #
+      # Take a live, read-only mongodump backup of a Dokku mongo service and upload
+      # it to S3 in the same format as the existing Dokku backups.
+      #
+      # The dump runs in a throwaway container from a CPU-compatible mongo-tools
+      # image, attached to the running mongo container's network namespace. Nothing
+      # is stopped, restarted, or written to the mongo service. The archive is
+      # written to a temporary file and only kept if mongodump exits cleanly and the
+      # gzip stream validates.
+      #
+      # The upload uses the existing dokku/s3backup image and the service's stored
+      # backup credentials. It produces a tar.gz with backup/export inside, named
+      # mongo-<service>-<UTC timestamp>.tgz, matching the existing S3 backups.
+      #
+      # When NOTIFY_EMAIL is set and msmtp is configured, a short success email is
+      # sent after the S3 object has been verified. The scheduled cron entry runs as
+      # root so it can read the root-only /etc/msmtprc. Manual runs can be made as
+      # the dokku user, in which case email is skipped unless NOTIFY_EMAIL is set and
+      # the msmtp config is readable.
+      #
+      # Usage:
+      #   backup_mongo.sh              # take a backup and upload it to S3
+      #   backup_mongo.sh --no-upload  # take a local backup only
+      #   backup_mongo.sh --help       # show help
+      #   backup_mongo.sh --version    # print the custom mongodump version
+      #
+      # Overrides:
+      #   MONGO_SERVICE=mongo
+      #   MONGO_TOOLS_IMAGE=treestats/mongo-tools:9.0.8-100.20.1-v1
+      #   OUT_DIR=/var/tmp
+      #   S3_BUCKET=treestats-backups
+      #   AWS_DEFAULT_REGION=us-west-2
+      #   S3BACKUP_IMAGE=dokku/s3backup:0.20.0
+      #   BACKUP_CREDENTIALS_DIR=/var/lib/dokku/services/mongo/mongo/backup
+      #   KEEP_LOCAL=0
+      #   NOTIFY_EMAIL=
+      #
+      # If the tools image is missing, it is built from a pinned Dockerfile embedded
+      # below, using the running Mongo container's image as its base.
+      #
+      # Schedule (9pm Pacific / midnight Eastern, matching the existing backups):
+      #
+      #   /etc/cron.d/treestats-mongo-backup
+      #   NOTIFY_EMAIL=...
+      #   0 0 * * * root /usr/local/bin/backup_mongo.sh >> /var/log/dokku/mongo.mongo.backup.log 2>&1
+
+      set -eu
+      umask 077
+
+      SERVICE="${MONGO_SERVICE:-mongo}"
+      TOOLS_IMAGE="${MONGO_TOOLS_IMAGE:-treestats/mongo-tools:9.0.8-100.20.1-v1}"
+      TOOLS_VERSION=100.20.1
+      OUT_DIR="${OUT_DIR:-/var/tmp}"
+      S3_BUCKET="${S3_BUCKET:-treestats-backups}"
+      AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-west-2}"
+      S3BACKUP_IMAGE="${S3BACKUP_IMAGE:-dokku/s3backup:0.20.0}"
+      BACKUP_CREDENTIALS_DIR="${BACKUP_CREDENTIALS_DIR:-/var/lib/dokku/services/$SERVICE/$SERVICE/backup}"
+      KEEP_LOCAL="${KEEP_LOCAL:-0}"
+      NOTIFY_EMAIL="${NOTIFY_EMAIL:-}"
+      work=""
+      build_context=""
+      partial=""
+
+      # If no recipient was supplied, use the address msmtp already sends from. This
+      # is readable only when the script runs as root, which is how cron invokes it.
+      if [ -z "$NOTIFY_EMAIL" ] && [ -r /etc/msmtprc ]; then
+        NOTIFY_EMAIL="$(awk '$1 == "from" { print $2; exit }' /etc/msmtprc 2>/dev/null || true)"
+      fi
+
+      die() {
+        printf 'backup_mongo: %s\n' "$*" >&2
+        exit 1
+      }
+
+      usage() {
+        cat <<'EOF'
+      Take a live, read-only mongodump backup of a Dokku mongo service and upload
+      it to S3 in the same format as the existing Dokku backups.
+
+      The dump runs in a throwaway container from a CPU-compatible mongo-tools
+      image, attached to the running mongo container's network namespace. Nothing
+      is stopped, restarted, or written to the mongo service.
+
+      Usage:
+        backup_mongo.sh
+        backup_mongo.sh --no-upload
+        backup_mongo.sh --help
+        backup_mongo.sh --version
+
+      Overrides:
+        MONGO_SERVICE=mongo
+        MONGO_TOOLS_IMAGE=treestats/mongo-tools:9.0.8-100.20.1-v1
+        OUT_DIR=/var/tmp
+        S3_BUCKET=treestats-backups
+        AWS_DEFAULT_REGION=us-west-2
+        S3BACKUP_IMAGE=dokku/s3backup:0.20.0
+        BACKUP_CREDENTIALS_DIR=/var/lib/dokku/services/mongo/mongo/backup
+        KEEP_LOCAL=0
+        NOTIFY_EMAIL=
+      EOF
+      }
+
+      read_secret() {
+        if [ -r "$1" ]; then
+          cat "$1"
+        elif command -v sudo >/dev/null 2>&1; then
+          sudo -n cat "$1" || die "cannot read $1"
+        else
+          die "cannot read $1"
+        fi
+      }
+
+      ensure_tools_image() {
+        if docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1; then
+          return
+        fi
+
+        build_context="$(mktemp -d "$OUT_DIR/.mongo-tools-build.XXXXXX")"
+        cat >"$build_context/Dockerfile" <<'DOCKERFILE'
+      ARG BASE_IMAGE=mongo:9.0.8
+
+      FROM golang:1.26.8-bookworm AS tools-build
+      ARG TOOLS_VERSION=100.20.1
+
+      RUN apt-get update \
+        && apt-get install -y --no-install-recommends git ca-certificates \
+        && rm -rf /var/lib/apt/lists/*
+
+      WORKDIR /src
+      RUN git clone --depth 1 --branch "$TOOLS_VERSION" \
+        https://github.com/mongodb/mongo-tools.git .
+
+      RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
+        ./make build -pkgs=mongodump,mongorestore
+
+      FROM ${BASE_IMAGE}
+      COPY --from=tools-build /src/bin/mongodump /usr/local/bin/mongodump
+      COPY --from=tools-build /src/bin/mongorestore /usr/local/bin/mongorestore
+      DOCKERFILE
+
+        printf 'building tools image %s from %s\n' "$TOOLS_IMAGE" "$image_ref" >&2
+        docker build \
+          --build-arg "BASE_IMAGE=$image_ref" \
+          --build-arg "TOOLS_VERSION=$TOOLS_VERSION" \
+          --file "$build_context/Dockerfile" \
+          --tag "$TOOLS_IMAGE" \
+          "$build_context" ||
+          die "could not build tools image '$TOOLS_IMAGE'"
+        docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1 ||
+          die "tools image '$TOOLS_IMAGE' was not created"
+        rm -rf "$build_context"
+        build_context=""
+      }
+
+      cleanup() {
+        if [ -n "$work" ]; then
+          rm -rf "$work"
+        fi
+        if [ -n "$build_context" ]; then
+          rm -rf "$build_context"
+        fi
+        if [ -n "$partial" ]; then
+          rm -f "$partial"
+        fi
+      }
+
+      notify_success() {
+        [ -n "$NOTIFY_EMAIL" ] || return 0
+
+        if ! command -v msmtp >/dev/null 2>&1; then
+          printf 'backup_mongo: msmtp not found; skipping success email\n' >&2
+          return 0
+        fi
+
+        notify_object_size="$(printf '%s\n' "$s3_info" | awk '{print $1}')"
+
+        if {
+          printf 'To: %s\n' "$NOTIFY_EMAIL"
+          printf 'Subject: [treestats] Mongo backup succeeded: %s\n' "$stamp"
+          printf 'Date: %s\n' "$(date '+%a, %d %b %Y %H:%M:%S %z')"
+          printf '\n'
+          printf 'Mongo backup completed successfully.\n\n'
+          printf 'Service:       %s\n' "$SERVICE"
+          printf 'S3 object:     s3://%s/%s\n' "$S3_BUCKET" "$key"
+          printf 'Object size:   %s bytes\n' "$notify_object_size"
+          printf 'Archive size:  %s bytes\n' "$size"
+          printf 'Uploaded:      %s\n' "$s3_info"
+          printf 'Source stats:  %s\n' "$stats"
+          printf 'Local archive: %s\n' "$local_status"
+          printf 'Log:           /var/log/dokku/mongo.mongo.backup.log\n'
+        } | msmtp -a default "$NOTIFY_EMAIL"; then
+          printf 'success email sent to %s\n' "$NOTIFY_EMAIL" >&2
+          return 0
+        fi
+
+        printf 'backup_mongo: failed to send success email to %s\n' "$NOTIFY_EMAIL" >&2
+        return 1
+      }
+
+      UPLOAD=1
+      SHOW_VERSION=0
+      case "${1:-}" in
+        -h | --help)
+          usage
+          exit 0
+          ;;
+        --version)
+          SHOW_VERSION=1
+          ;;
+        --no-upload)
+          UPLOAD=0
+          KEEP_LOCAL=1
+          ;;
+        "")
+          ;;
+        *)
+          die "unknown argument: $1 (try --help)"
+          ;;
+      esac
+
+      case "$KEEP_LOCAL" in
+        0 | 1) ;;
+        *) die "KEEP_LOCAL must be 0 or 1" ;;
+      esac
+
+      for cmd in dokku docker python3 flock gzip mktemp; do
+        command -v "$cmd" >/dev/null 2>&1 || die "$cmd not found"
+      done
+
+      mkdir -p "$OUT_DIR"
+      [ -w "$OUT_DIR" ] || die "$OUT_DIR is not writable"
+      trap cleanup 0
+
+      status="$(dokku mongo:info "$SERVICE" --status 2>/dev/null || true)"
+      [ "$status" = "running" ] ||
+        die "mongo service '$SERVICE' is not running (status: ${status:-unknown})"
+
+      container_id="$(dokku mongo:info "$SERVICE" --id)"
+      [ -n "$container_id" ] || die "no container id for mongo service '$SERVICE'"
+
+      image_ref="$(docker inspect --format '{{.Config.Image}}' "$container_id")"
+      [ -n "$image_ref" ] || die "could not read image of container $container_id"
+
+      ensure_tools_image
+
+      if [ "$SHOW_VERSION" = "1" ]; then
+        exec docker run --rm --entrypoint /usr/local/bin/mongodump "$TOOLS_IMAGE" --version
+      fi
+
+      if [ "$UPLOAD" = "1" ]; then
+        docker image inspect "$S3BACKUP_IMAGE" >/dev/null 2>&1 ||
+          die "s3backup image '$S3BACKUP_IMAGE' not found"
+
+        access_key_file="$BACKUP_CREDENTIALS_DIR/AWS_ACCESS_KEY_ID"
+        secret_key_file="$BACKUP_CREDENTIALS_DIR/AWS_SECRET_ACCESS_KEY"
+
+        AWS_ACCESS_KEY_ID="$(read_secret "$access_key_file")"
+        AWS_SECRET_ACCESS_KEY="$(read_secret "$secret_key_file")"
+        [ -n "$AWS_ACCESS_KEY_ID" ] || die "empty AWS access key id"
+        [ -n "$AWS_SECRET_ACCESS_KEY" ] || die "empty AWS secret access key"
+        export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+      fi
+
+      dsn="$(dokku mongo:info "$SERVICE" --dsn)"
+      [ -n "$dsn" ] || die "could not read DSN for mongo service '$SERVICE'"
+
+      uri="$(python3 - "$dsn" <<'PY'
+      import sys, urllib.parse
+
+      u = urllib.parse.urlsplit(sys.argv[1])
+      if u.scheme != "mongodb":
+          raise SystemExit("not a mongodb DSN")
+
+      # Keep the encoded username/password exactly as they are, but point at the
+      # mongo container's own localhost, which this sidecar shares.
+      userinfo = ""
+      if "@" in u.netloc:
+          userinfo = u.netloc.rsplit("@", 1)[0] + "@"
+
+      port = u.port or 27017
+      netloc = f"{userinfo}127.0.0.1:{port}"
+      print(urllib.parse.urlunsplit((u.scheme, netloc, u.path, u.query, "")))
+      PY
+      )"
+      [ -n "$uri" ] || die "could not build a localhost URI"
+
+      stamp="$(date -u +%Y-%m-%d-%H-%M-%S)"
+      out="$OUT_DIR/mongo-$SERVICE-$stamp.archive.gz"
+      partial="$OUT_DIR/.mongo-$SERVICE-$stamp.archive.gz.partial"
+      [ -e "$out" ] && die "$out already exists"
+
+      # One backup at a time, including manual runs of this same script file.
+      if [ -f "$0" ] && [ -r "$0" ]; then
+        exec 9<"$0"
+      else
+        exec 9>"$OUT_DIR/.treestats-mongo-backup.lock"
+      fi
+      flock -n 9 || die "another mongo backup is already running"
+
+      printf 'service:     %s\ncontainer:   %s\nbase image:  %s\ntools image: %s\noutput:      %s\n\n' \
+        "$SERVICE" "$container_id" "$image_ref" "$TOOLS_IMAGE" "$out" >&2
+
+      # Read-only check first: proves auth and connectivity before writing the dump.
+      stats="$(MONGO_URI="$uri" docker run --rm --network "container:$container_id" \
+        -e MONGO_URI --entrypoint sh "$TOOLS_IMAGE" -c '
+          exec mongosh --quiet "$MONGO_URI" --eval "const s = db.stats(); print(EJSON.stringify({db: db.getName(), collections: s.collections, objects: s.objects, dataSize: s.dataSize, storageSize: s.storageSize}))"
+        '
+      )"
+      printf '%s\n' "$stats" >&2
+
+      # Keep the URI out of the host process list and command arguments.
+      MONGO_URI="$uri" python3 -c \
+        'import json, os; print("uri: " + json.dumps(os.environ["MONGO_URI"]))' |
+        docker run --rm -i \
+          --network "container:$container_id" \
+          --entrypoint /usr/local/bin/mongodump "$TOOLS_IMAGE" \
+          --config /dev/stdin --gzip --archive >"$partial"
+
+      [ -s "$partial" ] || die "mongodump produced an empty file"
+      gzip -t "$partial" || die "mongodump output is not valid gzip"
+      size="$(wc -c <"$partial" | awk '{print $1}')"
+      [ "$size" -gt 1024 ] || die "mongodump output is suspiciously small ($size bytes)"
+
+      mv "$partial" "$out"
+
+      if [ "$UPLOAD" = "0" ]; then
+        printf 'local backup ok: %s (%s bytes)\n' "$out" "$size" >&2
+        exit 0
+      fi
+
+      key="mongo-$SERVICE-$stamp.tgz"
+      work="$(mktemp -d "$OUT_DIR/.mongo-upload.XXXXXX")"
+      mkdir -p "$work/backup"
+      ln "$out" "$work/backup/export" 2>/dev/null || cp -p "$out" "$work/backup/export"
+
+      printf 'uploading s3://%s/%s\n' "$S3_BUCKET" "$key" >&2
+
+      # dokku/s3backup tars /backup from / and uploads it as a .tgz. This gives the
+      # same backup/export layout as the backups made by the Dokku mongo plugin.
+      docker run --rm \
+        -w / \
+        -e BACKUP_SOURCE=directory \
+        -e BACKUP_NAME="mongo-$SERVICE-$stamp" \
+        -e BACKUP_TIMESTAMP=false \
+        -e BUCKET_NAME="$S3_BUCKET" \
+        -e AWS_DEFAULT_REGION="$AWS_DEFAULT_REGION" \
+        -e AWS_ACCESS_KEY_ID \
+        -e AWS_SECRET_ACCESS_KEY \
+        -v "$work/backup:/backup:ro" \
+        "$S3BACKUP_IMAGE"
+
+      s3_info="$(
+        docker run --rm \
+          -e AWS_DEFAULT_REGION \
+          -e AWS_ACCESS_KEY_ID \
+          -e AWS_SECRET_ACCESS_KEY \
+          --entrypoint aws "$S3BACKUP_IMAGE" \
+          s3api head-object --bucket "$S3_BUCKET" --key "$key" \
+          --query '[ContentLength,LastModified]' --output text
+      )" || die "upload verification failed for s3://$S3_BUCKET/$key"
+
+      printf 'uploaded s3://%s/%s (%s)\n' "$S3_BUCKET" "$key" "$s3_info" >&2
+
+      rm -rf "$work"
+      work=""
+
+      if [ "$KEEP_LOCAL" = "1" ]; then
+        local_status="kept: $out"
+        printf 'kept local archive: %s\n' "$out" >&2
+      else
+        rm -f "$out"
+        local_status="removed after upload"
+        printf 'removed local archive after upload: %s\n' "$out" >&2
+      fi
+
+      notify_success || printf 'backup_mongo: backup succeeded but notification failed\n' >&2
+
+      printf 'backup ok: s3://%s/%s\n' "$S3_BUCKET" "$key" >&2
+      {% endraw %}
+      BACKUP_SCRIPT
+      sudo sed -i '1{/^$/d;}' /usr/local/bin/backup_mongo.sh
+
+      sudo chown root:root /usr/local/bin/backup_mongo.sh
+      sudo chmod 0750 /usr/local/bin/backup_mongo.sh
+      sudo sh -n /usr/local/bin/backup_mongo.sh
+
+      sudo docker pull "$S3BACKUP_IMAGE"
+
+      sudo mkdir -p /var/log/dokku
+      sudo touch "/var/log/dokku/mongo.${MONGO}.backup.log"
+      sudo chown dokku:dokku "/var/log/dokku/mongo.${MONGO}.backup.log"
+      sudo chmod 0640 "/var/log/dokku/mongo.${MONGO}.backup.log"
+
+      sudo dokku mongo:backup-auth "$MONGO" "$AWS_ACCESS_KEY_ID_VALUE" "$AWS_SECRET_ACCESS_KEY_VALUE"
+      echo "backup authenticated: $(sudo dokku mongo:info "$MONGO" --backup-authenticated)"
+
+      sudo tee /etc/cron.d/treestats-mongo-backup >/dev/null <<EOF
+      SHELL=/bin/sh
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      MAILTO=""
+      MONGO_SERVICE=$MONGO
+      MONGO_TOOLS_IMAGE=$TOOLS_IMAGE
+      S3_BUCKET=$S3_BUCKET
+      AWS_DEFAULT_REGION=$AWS_REGION
+      S3BACKUP_IMAGE=$S3BACKUP_IMAGE
+      0 0 * * * root /usr/local/bin/backup_mongo.sh >> /var/log/dokku/mongo.${MONGO}.backup.log 2>&1
+      EOF
+      sudo chown root:root /etc/cron.d/treestats-mongo-backup
+      sudo chmod 0644 /etc/cron.d/treestats-mongo-backup
+
+      sudo touch "/var/log/dokku/redis.${REDIS}.backup.log"
+      sudo chown dokku:dokku "/var/log/dokku/redis.${REDIS}.backup.log"
+      sudo chmod 0664 "/var/log/dokku/redis.${REDIS}.backup.log"
+
+      # Redis backups use the same S3 bucket and credentials through the redis plugin.
+      sudo dokku redis:backup-auth "$REDIS" "$AWS_ACCESS_KEY_ID_VALUE" "$AWS_SECRET_ACCESS_KEY_VALUE"
+      sudo dokku redis:backup-schedule "$REDIS" "0 0 * * *" "$S3_BUCKET" --id default
+      echo "redis backup authenticated: $(sudo dokku redis:info "$REDIS" --backup-authenticated)"
+      sudo dokku redis:backup-schedule-cat "$REDIS"
+
+      sudo /usr/local/bin/backup_mongo.sh --version
+
+      sudo cat /etc/cron.d/treestats-mongo-backup
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 28
+  children: []
+- id: 5ac9bc03-ee72-40dc-8003-fbb0402cec13
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Both backups run daily at 00:00 America/New_York, matching production.
+      Mongo logs to /var/log/dokku/mongo.mongo.backup.log; Redis logs to /var/log/dokku/redis.redis.backup.log.
+      Manual Mongo runs: sudo /usr/local/bin/backup_mongo.sh, sudo /usr/local/bin/backup_mongo.sh
+      --no-upload, or sudo /usr/local/bin/backup_mongo.sh --help. To test the full
+      S3 path after the app has data, run the script without arguments; on a brand-new
+      empty database it may stop at its ''suspiciously small'' guard until data exists.
+      If msmtp is configured, the Mongo script sends a success email; otherwise it
+      skips email. Restore notes are in docs/backup-restore.md.'
+    styles: {}
+  children: []
+- id: 251bad0e-c42f-4bb1-9571-6604e9ee0742
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Log rotation
+    styles: {}
+  children: []
+- id: 83817365-5391-4d90-adf5-c6777d0c87ed
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Production rotates /var/log/dokku/*.log daily, keeping seven compressed
+      generations. This keeps the Mongo and Redis backup logs, and any future Dokku
+      app logs, from growing without bound.
+    styles: {}
+  children: []
+- id: e4022c2d-a900-45e8-b9da-d964541ab127
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Configure Dokku log rotation
+    code: |
+      set -euo pipefail
+
+      sudo tee /etc/logrotate.d/dokku >/dev/null <<'EOF'
+      /var/log/dokku/*.log {
+              daily
+              missingok
+              rotate 7
+              compress
+              delaycompress
+              notifempty
+              copytruncate
+      }
+      EOF
+      sudo chown root:root /etc/logrotate.d/dokku
+      sudo chmod 0644 /etc/logrotate.d/dokku
+      sudo logrotate -d /etc/logrotate.d/dokku
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 14
+  children: []
+- id: c670accb-12ba-4e00-a92b-ec5ec04da214
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Finish
+    styles: {}
+  children: []
+- id: b554c47e-2709-48bf-b690-254d9cda497c
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Create the site admin after the deploy: sudo dokku enter {{ var.app_name
+      }} web, then bundle exec rake admin:create. Set the GitHub Actions repository
+      secrets SSH_PRIVATE_KEY (the private half of the GitHub key) and DOKKU_PRODUCTION_REMOTE
+      to dokku@{{ var.target_host }}:{{ var.app_name }}. The workflow currently uses
+      ssh-keyscan for treestats.net; update it if the hostname changes.'
+    styles: {}
+  children: []
+- id: be46516b-a09a-4610-ac94-024b30fb3632
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: MongoDB and Redis backups are configured in the Database backups section
+      above, and /var/log/dokku is rotated by /etc/logrotate.d/dokku. If you set the
+      optional email variables, msmtp is installed and the Mongo backup script sends
+      a success email; otherwise it skips email.
+    styles: {}
+  children: []
+- id: d5e05c9b-ee7d-44b3-aacf-724a2198cd50
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Optional Tailscale access. The production host uses Tailscale for operator
+      SSH. The hardening block adds a tailnet SSH rule only if Tailscale is already
+      installed; the optional block below installs Tailscale and adds the UFW rule
+      for tailnet SSH.
+    styles: {}
+  children: []
+- id: 8a92e2f7-ccc6-4504-a18f-b011b1372be7
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Install Tailscale (optional)
+    code: |
+      set -euo pipefail
+
+      if ! command -v tailscale >/dev/null 2>&1; then
+        curl -fsSL https://tailscale.com/install.sh | sudo sh
+      fi
+
+      echo "Tailscale is installed. To join the tailnet, run:"
+      echo "  sudo tailscale up"
+      echo
+      echo "Allowing SSH over the tailnet in UFW."
+      sudo ufw allow in on tailscale0 to any port 22 proto tcp comment 'SSH over Tailscale'
+      sudo ufw status verbose | grep tailscale0 || true
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 12
+  children: []
+- id: 1f46115a-fdb5-4771-ab21-21102482576f
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Check for required reboot
+    code: |
+      set -euo pipefail
+
+      if [ -f /var/run/reboot-required ]; then
+        echo "Reboot required:"
+        cat /var/run/reboot-required
+        echo
+        echo "Reboot when convenient with: sudo reboot"
+      else
+        echo "No reboot required."
+      fi
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 10
+  children: []
