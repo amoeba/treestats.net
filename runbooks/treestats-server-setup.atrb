@@ -509,6 +509,49 @@ content:
     dependency: "{}"
     terminalRows: 24
   children: []
+- id: 83dee7d9-29df-4bcc-bf0e-ea57e0e5e140
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'After the last upgrade and reboot, remove packages left over from older releases, such as Python 2.7 and OpenSSL 1.1, which no longer get security updates. Run this before installing Dokku: it removes any package that no configured apt source provides, including manually installed .deb files.'
+    styles: {}
+  children: []
+- id: 70a8181f-437e-4205-b635-eee479e47a1a
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Remove packages left from older releases
+    code: |
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+
+      . /etc/os-release
+      if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
+        echo "ERROR: finish upgrading to Debian 13 first" >&2
+        exit 1
+      fi
+
+      # The previous release's kernel is obsolete too, so reboot off it first.
+      newest="$(ls -1 /boot/vmlinuz-* | sort -V | tail -1)"
+      if [ "$(uname -r)" != "${newest#/boot/vmlinuz-}" ]; then
+        echo "ERROR: running $(uname -r), newest is ${newest#/boot/vmlinuz-}. Reboot first." >&2
+        exit 1
+      fi
+
+      # ?obsolete matches every package no configured apt source provides.
+      apt-get -y purge '?obsolete'
+      apt-get check
+      [ -z "$(dpkg --audit)" ] || { dpkg --audit; exit 1; }
+      echo "CLEANUP OK"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 24
+  children: []
 - id: ac44c9b7-058c-45e3-8091-94950c58b6a5
   type: script
   props:
