@@ -378,7 +378,7 @@ content:
       . /etc/os-release
       echo "OS: ${PRETTY_NAME:-unknown}"
       if [[ "${ID:-}" != "debian" || "${VERSION_ID:-}" != "13" ]]; then
-        echo "WARNING: this runbook was built for Debian 13 (trixie); continuing anyway." >&2
+        echo "WARNING: not Debian 13 (trixie). Run the upgrade block below until it is." >&2
       fi
 
       echo "Kernel: $(uname -r)"
@@ -400,6 +400,115 @@ content:
     dependency: "{}"
     terminalRows: 18
   children: []
+- id: 2f2ae346-15a0-486b-9cb1-bcf32f5a2a21
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Some providers only offer old Debian images. The next block upgrades Debian 10, 11, or 12 by one release per run, because Debian does not support skipping releases. After each run, reboot, reconnect, and run it again until it reports Debian 13. It keeps existing config files, since provider images often rely on net.ifnames=0 in /etc/default/grub, and it points GRUB at the disk that holds /. Only use it on a fresh host. On Debian 13 it just applies pending updates.'
+    styles: {}
+  children: []
+- id: a2bcedb5-4adf-4f88-a0d5-5bd9151b690f
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Upgrade one Debian release (repeat until 13)
+    code: |
+      #!/usr/bin/env bash
+      # Move a fresh Debian 10/11/12 host one release closer to Debian 13.
+      # Run, reboot, repeat until it reports Debian 13. Never skips a release.
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none
+      [ "$(id -u)" = 0 ] || { echo "ERROR: run as root" >&2; exit 1; }
+
+      . /etc/os-release
+      [ "${ID:-}" = debian ] || { echo "ERROR: not Debian" >&2; exit 1; }
+
+      write_sources() {
+        case "$1" in
+          buster)
+            echo "deb http://archive.debian.org/debian buster main"
+            echo "deb http://archive.debian.org/debian-security buster/updates main" ;;
+          bullseye)
+            echo "deb http://archive.debian.org/debian bullseye main"
+            echo "deb http://archive.debian.org/debian bullseye-updates main"
+            echo "deb http://archive.debian.org/debian-security bullseye-security main" ;;
+          bookworm | trixie)
+            echo "deb http://deb.debian.org/debian $1 main"
+            echo "deb http://deb.debian.org/debian $1-updates main"
+            echo "deb http://security.debian.org/debian-security $1-security main" ;;
+          *) return 1 ;;
+        esac > /etc/apt/sources.list
+      }
+
+      # Keep existing config files: provider images put net.ifnames=0 in
+      # /etc/default/grub, and losing it renames eth0 and drops the network.
+      apt_q() {
+        apt-get -y -o Dpkg::Options::=--force-confdef \
+          -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=300 "$@"
+      }
+      upgrade_to() {
+        echo "=== $1: updating"
+        write_sources "$1"
+        # On older apt, a failed index download is only a warning, so check for it.
+        apt-get update 2>&1 | tee /tmp/apt-update.log
+        if grep -qE '^(Err|E|W: Failed)' /tmp/apt-update.log; then
+          echo "ERROR: apt-get update failed for $1" >&2; exit 1
+        fi
+        apt_q upgrade --without-new-pkgs
+        apt_q full-upgrade
+      }
+
+      case "${VERSION_ID:-}" in
+        10) current=buster;   next=bullseye ;;
+        11) current=bullseye; next=bookworm ;;
+        12) current=bookworm; next=trixie ;;
+        13) current=trixie;   next="" ;;
+        *) echo "ERROR: unsupported Debian ${VERSION_ID:-unknown}" >&2; exit 1 ;;
+      esac
+
+      if ls /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources >/dev/null 2>&1; then
+        echo "ERROR: third-party apt sources present; this is for fresh hosts only" >&2; exit 1
+      fi
+      [ -z "$(apt-mark showhold)" ] || { echo "ERROR: held packages" >&2; exit 1; }
+      [ -e /etc/apt/sources.list.orig ] || cp -p /etc/apt/sources.list /etc/apt/sources.list.orig
+
+      # Provider images can point grub-pc at the disk of the machine the template
+      # was built on. Point it at the disk that actually holds /.
+      disk=""
+      if dpkg-query -W -f='${Status}' grub-pc 2>/dev/null | grep -q 'ok installed'; then
+        disk="/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" | head -1)"
+        [ -b "$disk" ] && [ "$disk" != /dev/ ] || { echo "ERROR: cannot find boot disk" >&2; exit 1; }
+        echo "grub-pc grub-pc/install_devices multiselect $disk" | debconf-set-selections
+        echo "GRUB target: $disk"
+      fi
+
+      upgrade_to "$current"
+      [ -z "$next" ] || upgrade_to "$next"
+      apt_q autoremove --purge
+      apt-get clean
+
+      if [ -n "$disk" ]; then
+        grub-install "$disk"
+        update-grub
+      fi
+
+      echo "=== pre-reboot checks"
+      [ -z "$(dpkg --audit)" ] || { dpkg --audit; exit 1; }
+      mkdir -p /run/sshd
+      /usr/sbin/sshd -t
+      latest="$(ls -1 /boot/vmlinuz-* | sort -V | tail -1)"
+      [ -e "/boot/initrd.img-${latest#/boot/vmlinuz-}" ] || { echo "ERROR: no initrd for $latest" >&2; exit 1; }
+      echo "Now at Debian $(cat /etc/debian_version); running kernel $(uname -r), newest ${latest#/boot/vmlinuz-}"
+      echo "UPGRADE STEP OK: reboot now${next:+, then rerun if not yet on 13}"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 24
+  children: []
 - id: ac44c9b7-058c-45e3-8091-94950c58b6a5
   type: script
   props:
@@ -409,6 +518,12 @@ content:
     code: |
       set -euo pipefail
       export DEBIAN_FRONTEND=noninteractive
+
+      . /etc/os-release
+      if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
+        echo "ERROR: expected Debian 13, found ${PRETTY_NAME:-unknown}. Run the upgrade block first." >&2
+        exit 1
+      fi
 
       apt-get update
       apt-get -y -o Dpkg::Options::="--force-confold" full-upgrade
@@ -615,6 +730,13 @@ content:
     code: |
       set -euo pipefail
 
+      # Hosts upgraded from Debian 10 keep an sshd_config without this Include, and
+      # sshd then ignores the drop-in. It must come first: the first value wins.
+      if ! sudo grep -qE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config; then
+        sudo sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
+      fi
+      sudo mkdir -p /etc/ssh/sshd_config.d
+
       sudo tee /etc/ssh/sshd_config.d/00-hardening.conf >/dev/null <<'EOF'
       PermitRootLogin no
       PubkeyAuthentication yes
@@ -633,6 +755,13 @@ content:
       EOF
 
       sudo sshd -t
+      effective="$(sudo sshd -T)"
+      for want in 'permitrootlogin no' 'passwordauthentication no' 'authenticationmethods publickey'; do
+        if ! grep -qx "$want" <<<"$effective"; then
+          echo "ERROR: hardening is not in effect: expected '$want'" >&2
+          exit 1
+        fi
+      done
       sudo systemctl reload ssh
       sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication|authenticationmethods|pubkeyauthentication)'
     outputVisible: true
