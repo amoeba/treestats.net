@@ -919,7 +919,9 @@ content:
         sudo dokku apps:create "$APP"
       fi
 
-      sudo dokku network:set "$APP" bind-all-interfaces true
+      # Keep the app reachable only through nginx. With "true", Docker publishes the
+      # app on a random public port, and published ports bypass UFW.
+      sudo dokku network:set "$APP" bind-all-interfaces false
 
       if ! sudo dokku mongo:exists "$MONGO" >/dev/null 2>&1; then
         sudo dokku mongo:create "$MONGO" --image-version "{{ var.mongo_image_version }}" >/dev/null
@@ -1779,6 +1781,15 @@ content:
       if [ -n "$WWW" ]; then
         check "https://$WWW/up"
       fi
+
+      # Published ports bypass UFW, so no container should have one.
+      published="$(sudo docker ps --no-trunc | grep -E '(0\.0\.0\.0|\[::\]):[0-9]+->' || true)"
+      if [ -n "$published" ]; then
+        echo "ERROR: containers are published on public ports:" >&2
+        echo "$published" >&2
+        exit 1
+      fi
+      echo "No container ports are public"
 
       echo
       echo "HSTS header:"
