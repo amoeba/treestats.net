@@ -250,11 +250,7 @@ content:
     textAlignment: left
   content:
   - type: text
-    text: 'Optional secret. TREESTATS_SECRET is a Ruby expression, not a random value.
-      Copy it from the existing host with: dokku config:get treestats-production TREESTATS_SECRET.
-      Leave the local variable blank to skip plugin upload validation; if it is completely
-      unset, Atuin may log a missing-value warning for this block, and the script
-      treats the value as empty.'
+    text: 'Optional secret. TREESTATS_SECRET is a Ruby expression, not a random value. Copy it from 1Password; it should contain no backslashes, because they are easily lost when the value passes through a shell. The app accepts every upload if the expression is not valid Ruby, so the smoke test checks that an unsigned upload is refused. Leave the local variable blank to skip plugin upload validation; if it is completely unset, Atuin may log a missing-value warning for this block, and the script treats the value as empty.'
     styles: {}
   children: []
 - id: d667cf86-3110-41f8-8ab3-7acb2c82caef
@@ -951,7 +947,9 @@ content:
 
       TREESTATS_SECRET_VALUE={{ var.treestats_secret | default('') | shellquote }}
       if [ -n "$TREESTATS_SECRET_VALUE" ]; then
-        sudo dokku config:set --no-restart "$APP" TREESTATS_SECRET="$TREESTATS_SECRET_VALUE" >/dev/null
+        # It is Ruby code full of quotes, so pass it encoded to keep it intact.
+        sudo dokku config:set --no-restart --encoded "$APP" \
+          TREESTATS_SECRET="$(printf %s "$TREESTATS_SECRET_VALUE" | base64 -w0)" >/dev/null
       fi
 
       sudo dokku git:set "$APP" deploy-branch main
@@ -1849,6 +1847,18 @@ content:
       check "https://$PRIMARY/"
       if [ -n "$WWW" ]; then
         check "https://$WWW/up"
+      fi
+
+      # The app accepts every upload if TREESTATS_SECRET is not valid Ruby, so check
+      # that an unsigned upload is refused. A JSON array can never be saved.
+      if [ -n "$(sudo dokku config:get "$APP" TREESTATS_SECRET || true)" ]; then
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H 'Content-Type: application/json' \
+          -d '["smoke test: unsigned upload that must be refused by TREESTATS_SECRET"]' "https://$PRIMARY/" || true)"
+        if [ "$code" != 403 ]; then
+          echo "ERROR: unsigned upload returned $code, expected 403. TREESTATS_SECRET is not working." >&2
+          exit 1
+        fi
+        echo "Upload validation works"
       fi
 
       # Published ports bypass UFW, so no container should have one.
