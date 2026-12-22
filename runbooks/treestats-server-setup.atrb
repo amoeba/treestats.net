@@ -854,6 +854,11 @@ content:
 
       sudo systemctl enable --now fail2ban
       sudo systemctl restart fail2ban
+      # The socket appears a moment after the service starts.
+      for _ in $(seq 1 30); do
+        sudo fail2ban-client ping >/dev/null 2>&1 && break
+        sleep 1
+      done
       sudo fail2ban-client status sshd
     outputVisible: true
     dependency: "{}"
@@ -905,6 +910,7 @@ content:
     code: |
       set -euo pipefail
 
+      # Dokku prints generated passwords, so output that contains them is discarded.
       APP="{{ var.app_name }}"
       MONGO="{{ var.mongo_service }}"
       REDIS="{{ var.redis_service }}"
@@ -916,19 +922,19 @@ content:
       sudo dokku network:set "$APP" bind-all-interfaces true
 
       if ! sudo dokku mongo:exists "$MONGO" >/dev/null 2>&1; then
-        sudo dokku mongo:create "$MONGO" --image-version "{{ var.mongo_image_version }}"
+        sudo dokku mongo:create "$MONGO" --image-version "{{ var.mongo_image_version }}" >/dev/null
       fi
 
       if ! sudo dokku redis:exists "$REDIS" >/dev/null 2>&1; then
-        sudo dokku redis:create "$REDIS" --image-version "{{ var.redis_image_version }}"
+        sudo dokku redis:create "$REDIS" --image-version "{{ var.redis_image_version }}" >/dev/null
       fi
 
       if ! sudo dokku mongo:links "$MONGO" | awk '{print $1}' | grep -qx "$APP"; then
-        sudo dokku mongo:link "$MONGO" "$APP"
+        sudo dokku mongo:link "$MONGO" "$APP" >/dev/null
       fi
 
       if ! sudo dokku redis:links "$REDIS" | awk '{print $1}' | grep -qx "$APP"; then
-        sudo dokku redis:link "$REDIS" "$APP"
+        sudo dokku redis:link "$REDIS" "$APP" >/dev/null
       fi
 
       sudo dokku domains:add "$APP" "{{ var.primary_domain }}" >/dev/null 2>&1 || true
@@ -938,12 +944,12 @@ content:
       sudo dokku domains:set-global "{{ var.primary_domain }}"
 
       if ! sudo dokku config:get "$APP" SESSION_SECRET >/dev/null 2>&1; then
-        sudo dokku config:set --no-restart "$APP" SESSION_SECRET="$(openssl rand -hex 64)"
+        sudo dokku config:set --no-restart "$APP" SESSION_SECRET="$(openssl rand -hex 64)" >/dev/null
       fi
 
       TREESTATS_SECRET_VALUE={{ var.treestats_secret | default('') | shellquote }}
       if [ -n "$TREESTATS_SECRET_VALUE" ]; then
-        sudo dokku config:set --no-restart "$APP" TREESTATS_SECRET="$TREESTATS_SECRET_VALUE"
+        sudo dokku config:set --no-restart "$APP" TREESTATS_SECRET="$TREESTATS_SECRET_VALUE" >/dev/null
       fi
 
       sudo dokku git:set "$APP" deploy-branch main
