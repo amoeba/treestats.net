@@ -2047,9 +2047,25 @@ content:
     text: 'Create the site admin after the deploy: sudo dokku enter {{ var.app_name
       }} web, then bundle exec rake admin:create. Set the GitHub Actions repository
       secrets SSH_PRIVATE_KEY (the private half of the GitHub key) and DOKKU_PRODUCTION_REMOTE
-      to dokku@{{ var.target_host }}:{{ var.app_name }}. The workflow currently uses
-      ssh-keyscan for treestats.net; update it if the hostname changes.'
+      to dokku@{{ var.target_host }}:{{ var.app_name }}. The deploy workflow
+      also pins the server''s SSH host key and fails if it differs. When moving to
+      a new server, run the next block and put its output in SSH_KNOWN_HOSTS in .github/workflows/deploy.yml.'
     styles: {}
+  children: []
+- id: d8aa4c19-b222-42e3-97d2-4d33e4395474
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Print the host key for GitHub Actions
+    code: |
+      set -euo pipefail
+
+      echo "SSH_KNOWN_HOSTS value for .github/workflows/deploy.yml:"
+      echo "{{ var.primary_domain }} $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 10
   children: []
 - id: be46516b-a09a-4610-ac94-024b30fb3632
   type: paragraph
