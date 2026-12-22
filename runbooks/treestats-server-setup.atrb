@@ -973,288 +973,6 @@ content:
     dependency: "{}"
     terminalRows: 24
   children: []
-- id: 63ec0969-2294-44a6-9f25-81be1e9aaecb
-  type: heading
-  props:
-    backgroundColor: default
-    textColor: default
-    textAlignment: left
-    level: 2
-    isToggleable: false
-  content:
-  - type: text
-    text: Deploy from this machine
-    styles: {}
-  children: []
-- id: 70ff2046-f317-4729-930d-cad4c4bf02f9
-  type: paragraph
-  props:
-    backgroundColor: default
-    textColor: default
-    textAlignment: left
-  content:
-  - type: text
-    text: Choose the treestats.net repository checkout in the Local Directory block.
-      The path is stored per user, so the block below is intentionally empty in the
-      file. Only committed changes are deployed, so commit before running. The push
-      uses your local SSH agent and the admin key that was added to Dokku.
-    styles: {}
-  children: []
-- id: aed11666-7cd1-430e-8a17-25bfd66aa0d9
-  type: local-directory
-  props: {}
-  children: []
-- id: b27499e1-b049-41db-bba5-4cf794c9a56f
-  type: host-select
-  props:
-    host: local
-  children: []
-- id: 9bd8db15-2986-4223-9d31-7b5b06bb05ec
-  type: script
-  props:
-    interpreter: bash
-    outputVariable: ''
-    name: Push to Dokku
-    code: |
-      set -euo pipefail
-
-      if [ ! -f Gemfile ] || [ ! -f Procfile ]; then
-        echo "ERROR: current directory is not the treestats.net checkout: $(pwd)" >&2
-        echo "Set the Local Directory block above to the repository checkout." >&2
-        exit 1
-      fi
-
-      REMOTE_URL="dokku@{{ var.target_host }}:{{ var.app_name }}"
-
-      BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-      echo "Pushing $BRANCH to $REMOTE_URL as main"
-      git push "$REMOTE_URL" HEAD:main
-    outputVisible: true
-    dependency: "{}"
-    terminalRows: 20
-  children: []
-- id: 6efad2ea-a61e-476b-8635-09bfa0a180df
-  type: ssh-connect
-  props:
-    userHost: ''
-    user: "{{ var.admin_user }}"
-    hostname: "{{ var.target_host }}"
-    port: 22
-  children: []
-- id: e4149d7d-e18b-45c1-82fa-b54a027a7c2d
-  type: script
-  props:
-    interpreter: bash
-    outputVariable: ''
-    name: Scale and check health
-    code: |
-      set -euo pipefail
-
-      APP="{{ var.app_name }}"
-      sudo dokku ps:scale "$APP" web=1 clock=1 resque=1 sidekiq=1
-
-      code=000
-      for _ in $(seq 1 30); do
-        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -H 'Host: {{ var.primary_domain }}' http://127.0.0.1/up 2>/dev/null || true)"
-        [ -n "$code" ] || code=000
-        case "$code" in 200|301|302|308) break ;; esac
-        sleep 2
-      done
-      echo "Internal health check: HTTP $code"
-      case "$code" in 200|301|302|308) ;; *) echo "Health check failed" >&2; exit 1 ;; esac
-
-      sudo dokku ps:report "$APP"
-    outputVisible: true
-    dependency: "{}"
-    terminalRows: 18
-  children: []
-- id: ed6be97a-2053-431f-be32-5b36855744f7
-  type: heading
-  props:
-    backgroundColor: default
-    textColor: default
-    textAlignment: left
-    level: 2
-    isToggleable: false
-  content:
-  - type: text
-    text: TLS and smoke test
-    styles: {}
-  children: []
-- id: 04f32a08-1add-45c4-8d6f-d9e0448b5e7c
-  type: paragraph
-  props:
-    backgroundColor: default
-    textColor: default
-    textAlignment: left
-  content:
-  - type: text
-    text: Before enabling TLS, both domains must resolve to the new host and ports
-      80 and 443 must be reachable. The next block prints the DNS answers. If they
-      do not match the host's public IPv4, fix DNS first.
-    styles: {}
-  children: []
-- id: e188df93-f3c7-4272-a31e-94aec4141a7b
-  type: pause
-  props:
-    condition: ''
-    pauseIfTruthy: false
-  children: []
-- id: 59454076-9bff-4b63-a404-729a18820943
-  type: script
-  props:
-    interpreter: bash
-    outputVariable: ''
-    name: Enable Let's Encrypt and HSTS
-    code: |
-      set -euo pipefail
-
-      APP="{{ var.app_name }}"
-      PRIMARY="{{ var.primary_domain }}"
-      WWW="{{ var.www_domain }}"
-
-      PUBLIC_IP="$(curl -4fsS --max-time 10 https://ifconfig.me 2>/dev/null || true)"
-      echo "Public IPv4: ${PUBLIC_IP:-unknown}"
-      for domain in "$PRIMARY" "$WWW"; do
-        [ -n "$domain" ] || continue
-        resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
-        echo "DNS $domain -> ${resolved:-<none>}"
-      done
-
-      if [ -n "$PUBLIC_IP" ]; then
-        if ! getent ahostsv4 "$PRIMARY" | awk '{print $1}' | grep -qx "$PUBLIC_IP"; then
-          echo "WARNING: $PRIMARY does not resolve to $PUBLIC_IP. Let's Encrypt will fail until DNS is updated." >&2
-        fi
-      fi
-
-      sudo dokku letsencrypt:set "$APP" email "{{ var.letsencrypt_email }}"
-      sudo dokku letsencrypt:enable "$APP"
-      sudo dokku letsencrypt:cron-job --add
-      sudo dokku nginx:set "$APP" hsts true
-      sudo dokku nginx:set "$APP" hsts-include-subdomains true
-      sudo dokku nginx:set "$APP" hsts-max-age 15724800
-      sudo dokku proxy:build-config "$APP"
-
-      sudo dokku letsencrypt:list
-    outputVisible: true
-    dependency: "{}"
-    terminalRows: 22
-  children: []
-- id: 8dbb7989-0497-4f59-8072-7cc702c18a58
-  type: script
-  props:
-    interpreter: bash
-    outputVariable: ''
-    name: Smoke test
-    code: |
-      set -euo pipefail
-
-      APP="{{ var.app_name }}"
-      PRIMARY="{{ var.primary_domain }}"
-      WWW="{{ var.www_domain }}"
-
-      check() {
-        url="$1"
-        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || true)"
-        [ -n "$code" ] || code=000
-        echo "$url -> $code"
-        case "$code" in 200|301|302|308) return 0 ;; *) return 1 ;; esac
-      }
-
-      check "https://$PRIMARY/up"
-      check "https://$PRIMARY/"
-      if [ -n "$WWW" ]; then
-        check "https://$WWW/up"
-      fi
-
-      echo
-      echo "HSTS header:"
-      curl -sS -D - -o /dev/null --max-time 20 "https://$PRIMARY/" | grep -i '^strict-transport-security:' || true
-
-      echo
-      sudo dokku ps:report "$APP"
-      sudo dokku letsencrypt:list
-    outputVisible: true
-    dependency: "{}"
-    terminalRows: 18
-  children: []
-- id: 66e246ed-5c09-40db-bc4f-ef40f1c01e97
-  type: heading
-  props:
-    backgroundColor: default
-    textColor: default
-    textAlignment: left
-    level: 2
-    isToggleable: false
-  content:
-  - type: text
-    text: Email alerts (optional)
-    styles: {}
-  children: []
-- id: 8f86f342-e5ec-4fbd-af8f-94a8849deb5e
-  type: paragraph
-  props:
-    backgroundColor: default
-    textColor: default
-    textAlignment: left
-  content:
-  - type: text
-    text: Production uses msmtp for root mail, unattended-upgrade notices, and the
-      backup success email. Set smtp_from, smtp_user, and smtp_password to enable
-      it; leave the password blank to skip. The block installs msmtp-mta so cron and
-      unattended-upgrades can send through msmtp, writes /etc/msmtprc, and sends a
-      test message. Use an app password for Gmail.
-    styles: {}
-  children: []
-- id: d597f321-13b0-4f10-9593-0eb055d85925
-  type: script
-  props:
-    interpreter: bash
-    outputVariable: ''
-    name: Configure msmtp email (optional)
-    code: |
-      set -euo pipefail
-      export DEBIAN_FRONTEND=noninteractive
-
-      SMTP_HOST="{{ var.smtp_host }}"
-      SMTP_PORT="{{ var.smtp_port }}"
-      SMTP_FROM="{{ var.smtp_from }}"
-      SMTP_USER="{{ var.smtp_user }}"
-      SMTP_PASSWORD={{ var.smtp_password | default('') | shellquote }}
-
-      if [ -z "$SMTP_FROM" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASSWORD" ] || \
-         [ "$SMTP_FROM" = "alerts@example.com" ] || [ "$SMTP_USER" = "alerts@example.com" ]; then
-        echo "Skipping msmtp setup: set smtp_from, smtp_user, and smtp_password to enable email."
-        exit 0
-      fi
-
-      sudo apt-get install -y msmtp msmtp-mta
-      sudo install -m 0600 /dev/null /etc/msmtprc
-      sudo tee /etc/msmtprc >/dev/null <<EOF
-      defaults
-      auth on
-      tls on
-      tls_starttls on
-      tls_trust_file /etc/ssl/certs/ca-certificates.crt
-      logfile /var/log/msmtp.log
-      set_from_header on
-
-      account gmail
-      host $SMTP_HOST
-      port $SMTP_PORT
-      from $SMTP_FROM
-      user $SMTP_USER
-      password $SMTP_PASSWORD
-      account default : gmail
-      EOF
-      sudo chown root:root /etc/msmtprc
-      sudo chmod 0600 /etc/msmtprc
-
-      printf 'Subject: treestats msmtp test\n\nmsmtp is configured on %s.\n' "$(hostname)" | sudo msmtp "$SMTP_FROM"
-    outputVisible: true
-    dependency: "{}"
-    terminalRows: 20
-  children: []
 - id: 8f821e4d-8499-438f-8617-416a3458af84
   type: heading
   props:
@@ -1306,9 +1024,17 @@ content:
       AWS_ACCESS_KEY_ID_VALUE={{ var.aws_access_key_id | default('') | shellquote }}
       AWS_SECRET_ACCESS_KEY_VALUE={{ var.aws_secret_access_key | default('') | shellquote }}
 
+      # Blank keys are fine when both services already have credentials stored, for
+      # example after running mongo:backup-auth and redis:backup-auth by hand.
+      SET_AUTH=1
       if [ -z "$AWS_ACCESS_KEY_ID_VALUE" ] || [ -z "$AWS_SECRET_ACCESS_KEY_VALUE" ]; then
-        echo "ERROR: set aws_access_key_id and aws_secret_access_key in the Configuration section." >&2
-        exit 1
+        if [ "$(sudo dokku mongo:info "$MONGO" --backup-authenticated)" = true ] &&
+           [ "$(sudo dokku redis:info "$REDIS" --backup-authenticated)" = true ]; then
+          SET_AUTH=0
+        else
+          echo "ERROR: set aws_access_key_id and aws_secret_access_key in the Configuration section." >&2
+          exit 1
+        fi
       fi
 
       sudo tee /usr/local/bin/backup_mongo.sh >/dev/null <<'BACKUP_SCRIPT'
@@ -1707,7 +1433,9 @@ content:
       sudo chown dokku:dokku "/var/log/dokku/mongo.${MONGO}.backup.log"
       sudo chmod 0640 "/var/log/dokku/mongo.${MONGO}.backup.log"
 
-      sudo dokku mongo:backup-auth "$MONGO" "$AWS_ACCESS_KEY_ID_VALUE" "$AWS_SECRET_ACCESS_KEY_VALUE"
+      if [ "$SET_AUTH" = 1 ]; then
+        sudo dokku mongo:backup-auth "$MONGO" "$AWS_ACCESS_KEY_ID_VALUE" "$AWS_SECRET_ACCESS_KEY_VALUE"
+      fi
       echo "backup authenticated: $(sudo dokku mongo:info "$MONGO" --backup-authenticated)"
 
       sudo tee /etc/cron.d/treestats-mongo-backup >/dev/null <<EOF
@@ -1729,7 +1457,9 @@ content:
       sudo chmod 0664 "/var/log/dokku/redis.${REDIS}.backup.log"
 
       # Redis backups use the same S3 bucket and credentials through the redis plugin.
-      sudo dokku redis:backup-auth "$REDIS" "$AWS_ACCESS_KEY_ID_VALUE" "$AWS_SECRET_ACCESS_KEY_VALUE"
+      if [ "$SET_AUTH" = 1 ]; then
+        sudo dokku redis:backup-auth "$REDIS" "$AWS_ACCESS_KEY_ID_VALUE" "$AWS_SECRET_ACCESS_KEY_VALUE"
+      fi
       sudo dokku redis:backup-schedule "$REDIS" "0 0 * * *" "$S3_BUCKET" --id default
       echo "redis backup authenticated: $(sudo dokku redis:info "$REDIS" --backup-authenticated)"
       sudo dokku redis:backup-schedule-cat "$REDIS"
@@ -1758,6 +1488,385 @@ content:
       If msmtp is configured, the Mongo script sends a success email; otherwise it
       skips email. Restore notes are in docs/backup-restore.md.'
     styles: {}
+  children: []
+- id: 7d8f7d64-7361-4455-b87c-529b6584a79a
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Restore data
+    styles: {}
+  children: []
+- id: 9de33ca6-940c-42f6-8021-e41a6ccc4221
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'To move an existing site, restore before the first deploy so the app never runs on empty databases. Download the newest mongo-mongo-<timestamp>.tgz and redis-redis-<timestamp>.tgz from the backup bucket, copy them to ~/restore/mongo.tgz and ~/restore/redis.tgz on the new host, then run the next block. If the old host is still up, stop its app and take a fresh backup first so no uploads are lost. Without those files the block does nothing. It refuses to run while the app is running or if either database already has data.'
+    styles: {}
+  children: []
+- id: 13fafab2-f295-41cc-ba49-7b962754a8ef
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Restore data from backup (optional)
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      MONGO="{{ var.mongo_service }}"
+      REDIS="{{ var.redis_service }}"
+      TOOLS_IMAGE="{{ var.mongo_tools_image }}"
+      DIR="$HOME/restore"
+
+      if [ ! -f "$DIR/mongo.tgz" ] || [ ! -f "$DIR/redis.tgz" ]; then
+        echo "Skipping restore: $DIR/mongo.tgz and $DIR/redis.tgz are not both present."
+        exit 0
+      fi
+      if [ -n "$(sudo docker ps -q --filter "label=com.dokku.app-name=$APP")" ]; then
+        echo "ERROR: $APP is running. Stop it first: sudo dokku ps:stop $APP" >&2
+        exit 1
+      fi
+
+      chmod 0700 "$DIR"
+      for name in mongo redis; do
+        mkdir -p "$DIR/$name"
+        tar -xzf "$DIR/$name.tgz" -C "$DIR/$name"
+        [ -s "$DIR/$name/backup/export" ] || { echo "ERROR: $name.tgz has no backup/export" >&2; exit 1; }
+      done
+      gzip -t "$DIR/mongo/backup/export"
+
+      MONGO_URI="$(sudo dokku mongo:info "$MONGO" --dsn | sed 's/@[^:]*:/@127.0.0.1:/')"
+      REDISCLI_AUTH="$(sudo dokku redis:info "$REDIS" --dsn | sed -E 's#.*://:(.*)@.*#\1#')"
+      export MONGO_URI REDISCLI_AUTH
+      mongo_eval() {
+        sudo --preserve-env=MONGO_URI docker exec -e MONGO_URI "dokku.mongo.$MONGO" \
+          sh -c 'exec mongosh --quiet "$MONGO_URI" --eval "$1"' sh "$1"
+      }
+      redis_keys() {
+        sudo --preserve-env=REDISCLI_AUTH docker exec -e REDISCLI_AUTH "dokku.redis.$REDIS" redis-cli dbsize
+      }
+
+      # Only restore into empty services, so this can never overwrite live data.
+      collections="$(mongo_eval 'print(db.getCollectionNames().length)')"
+      keys="$(redis_keys)"
+      if [ "$collections" != 0 ] || [ "$keys" != 0 ]; then
+        echo "ERROR: services are not empty (mongo collections: $collections, redis keys: $keys)" >&2
+        exit 1
+      fi
+
+      sudo dokku redis:import "$REDIS" < "$DIR/redis/backup/export"
+      for _ in $(seq 1 30); do
+        keys="$(redis_keys 2>/dev/null || true)"
+        [[ "$keys" =~ ^[1-9][0-9]*$ ]] && break
+        sleep 1
+      done
+      [[ "$keys" =~ ^[1-9][0-9]*$ ]] || { echo "ERROR: redis is empty after import" >&2; exit 1; }
+      echo "redis keys: $keys"
+
+      # mongo:import runs the image's mongorestore, which fails on older CPUs with
+      # "CPU ISA level is lower than required". The tools image works on both.
+      python3 -c 'import json, os; print("uri: " + json.dumps(os.environ["MONGO_URI"]))' |
+        sudo docker run --rm -i --network "container:dokku.mongo.$MONGO" \
+          -v "$DIR/mongo/backup/export:/dump.gz:ro" \
+          --entrypoint mongorestore "$TOOLS_IMAGE" \
+          --config /dev/stdin --gzip --archive=/dump.gz --stopOnError
+      mongo_eval 'db.getCollectionNames().sort().forEach(c => print(c, db[c].countDocuments()))'
+      echo "RESTORE OK. Delete $DIR once the site has been checked."
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 24
+  children: []
+- id: 63ec0969-2294-44a6-9f25-81be1e9aaecb
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Deploy from this machine
+    styles: {}
+  children: []
+- id: 70ff2046-f317-4729-930d-cad4c4bf02f9
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Choose the treestats.net repository checkout in the Local Directory block.
+      The path is stored per user, so the block below is intentionally empty in the
+      file. Only committed changes are deployed, so commit before running. The push
+      uses your local SSH agent and the admin key that was added to Dokku.
+    styles: {}
+  children: []
+- id: aed11666-7cd1-430e-8a17-25bfd66aa0d9
+  type: local-directory
+  props: {}
+  children: []
+- id: b27499e1-b049-41db-bba5-4cf794c9a56f
+  type: host-select
+  props:
+    host: local
+  children: []
+- id: 9bd8db15-2986-4223-9d31-7b5b06bb05ec
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Push to Dokku
+    code: |
+      set -euo pipefail
+
+      if [ ! -f Gemfile ] || [ ! -f Procfile ]; then
+        echo "ERROR: current directory is not the treestats.net checkout: $(pwd)" >&2
+        echo "Set the Local Directory block above to the repository checkout." >&2
+        exit 1
+      fi
+
+      REMOTE_URL="dokku@{{ var.target_host }}:{{ var.app_name }}"
+
+      BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+      echo "Pushing $BRANCH to $REMOTE_URL as main"
+      git push "$REMOTE_URL" HEAD:main
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 20
+  children: []
+- id: 6efad2ea-a61e-476b-8635-09bfa0a180df
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.target_host }}"
+    port: 22
+  children: []
+- id: e4149d7d-e18b-45c1-82fa-b54a027a7c2d
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Scale and check health
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      sudo dokku ps:scale "$APP" web=1 clock=1 resque=1 sidekiq=1
+
+      code=000
+      for _ in $(seq 1 30); do
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -H 'Host: {{ var.primary_domain }}' http://127.0.0.1/up 2>/dev/null || true)"
+        [ -n "$code" ] || code=000
+        case "$code" in 200|301|302|308) break ;; esac
+        sleep 2
+      done
+      echo "Internal health check: HTTP $code"
+      case "$code" in 200|301|302|308) ;; *) echo "Health check failed" >&2; exit 1 ;; esac
+
+      sudo dokku ps:report "$APP"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 18
+  children: []
+- id: ed6be97a-2053-431f-be32-5b36855744f7
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: TLS and smoke test
+    styles: {}
+  children: []
+- id: 04f32a08-1add-45c4-8d6f-d9e0448b5e7c
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Before enabling TLS, both domains must resolve to the new host and ports
+      80 and 443 must be reachable. The next block prints the DNS answers. If they
+      do not match the host's public IPv4, fix DNS first.
+    styles: {}
+  children: []
+- id: e188df93-f3c7-4272-a31e-94aec4141a7b
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 59454076-9bff-4b63-a404-729a18820943
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Enable Let's Encrypt and HSTS
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      PRIMARY="{{ var.primary_domain }}"
+      WWW="{{ var.www_domain }}"
+
+      PUBLIC_IP="$(curl -4fsS --max-time 10 https://ifconfig.me 2>/dev/null || true)"
+      echo "Public IPv4: ${PUBLIC_IP:-unknown}"
+      for domain in "$PRIMARY" "$WWW"; do
+        [ -n "$domain" ] || continue
+        resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+        echo "DNS $domain -> ${resolved:-<none>}"
+      done
+
+      if [ -n "$PUBLIC_IP" ]; then
+        if ! getent ahostsv4 "$PRIMARY" | awk '{print $1}' | grep -qx "$PUBLIC_IP"; then
+          echo "WARNING: $PRIMARY does not resolve to $PUBLIC_IP. Let's Encrypt will fail until DNS is updated." >&2
+        fi
+      fi
+
+      sudo dokku letsencrypt:set "$APP" email "{{ var.letsencrypt_email }}"
+      sudo dokku letsencrypt:enable "$APP"
+      sudo dokku letsencrypt:cron-job --add
+      sudo dokku nginx:set "$APP" hsts true
+      sudo dokku nginx:set "$APP" hsts-include-subdomains true
+      sudo dokku nginx:set "$APP" hsts-max-age 15724800
+      sudo dokku proxy:build-config "$APP"
+
+      sudo dokku letsencrypt:list
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 22
+  children: []
+- id: 8dbb7989-0497-4f59-8072-7cc702c18a58
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Smoke test
+    code: |
+      set -euo pipefail
+
+      APP="{{ var.app_name }}"
+      PRIMARY="{{ var.primary_domain }}"
+      WWW="{{ var.www_domain }}"
+
+      check() {
+        url="$1"
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || true)"
+        [ -n "$code" ] || code=000
+        echo "$url -> $code"
+        case "$code" in 200|301|302|308) return 0 ;; *) return 1 ;; esac
+      }
+
+      check "https://$PRIMARY/up"
+      check "https://$PRIMARY/"
+      if [ -n "$WWW" ]; then
+        check "https://$WWW/up"
+      fi
+
+      echo
+      echo "HSTS header:"
+      curl -sS -D - -o /dev/null --max-time 20 "https://$PRIMARY/" | grep -i '^strict-transport-security:' || true
+
+      echo
+      sudo dokku ps:report "$APP"
+      sudo dokku letsencrypt:list
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 18
+  children: []
+- id: 66e246ed-5c09-40db-bc4f-ef40f1c01e97
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Email alerts (optional)
+    styles: {}
+  children: []
+- id: 8f86f342-e5ec-4fbd-af8f-94a8849deb5e
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Production uses msmtp for root mail, unattended-upgrade notices, and the
+      backup success email. Set smtp_from, smtp_user, and smtp_password to enable
+      it; leave the password blank to skip. The block installs msmtp-mta so cron and
+      unattended-upgrades can send through msmtp, writes /etc/msmtprc, and sends a
+      test message. Use an app password for Gmail.
+    styles: {}
+  children: []
+- id: d597f321-13b0-4f10-9593-0eb055d85925
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Configure msmtp email (optional)
+    code: |
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+
+      SMTP_HOST="{{ var.smtp_host }}"
+      SMTP_PORT="{{ var.smtp_port }}"
+      SMTP_FROM="{{ var.smtp_from }}"
+      SMTP_USER="{{ var.smtp_user }}"
+      SMTP_PASSWORD={{ var.smtp_password | default('') | shellquote }}
+
+      if [ -z "$SMTP_FROM" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASSWORD" ] || \
+         [ "$SMTP_FROM" = "alerts@example.com" ] || [ "$SMTP_USER" = "alerts@example.com" ]; then
+        echo "Skipping msmtp setup: set smtp_from, smtp_user, and smtp_password to enable email."
+        exit 0
+      fi
+
+      sudo apt-get install -y msmtp msmtp-mta
+      sudo install -m 0600 /dev/null /etc/msmtprc
+      sudo tee /etc/msmtprc >/dev/null <<EOF
+      defaults
+      auth on
+      tls on
+      tls_starttls on
+      tls_trust_file /etc/ssl/certs/ca-certificates.crt
+      logfile /var/log/msmtp.log
+      set_from_header on
+
+      account gmail
+      host $SMTP_HOST
+      port $SMTP_PORT
+      from $SMTP_FROM
+      user $SMTP_USER
+      password $SMTP_PASSWORD
+      account default : gmail
+      EOF
+      sudo chown root:root /etc/msmtprc
+      sudo chmod 0600 /etc/msmtprc
+
+      printf 'Subject: treestats msmtp test\n\nmsmtp is configured on %s.\n' "$(hostname)" | sudo msmtp "$SMTP_FROM"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 20
   children: []
 - id: 251bad0e-c42f-4bb1-9571-6604e9ee0742
   type: heading
@@ -1795,7 +1904,9 @@ content:
       set -euo pipefail
 
       sudo tee /etc/logrotate.d/dokku >/dev/null <<'EOF'
+      # logrotate skips group-writable directories like this one without "su".
       /var/log/dokku/*.log {
+              su root root
               daily
               missingok
               rotate 7
