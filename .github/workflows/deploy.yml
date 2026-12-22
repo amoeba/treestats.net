@@ -21,9 +21,12 @@ jobs:
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           GIT_REMOTE_URL: ${{ secrets.DOKKU_PRODUCTION_REMOTE }}
+          # The production server's public host key, from /etc/ssh/ssh_host_ed25519_key.pub.
+          # Deploys fail if the server's key differs, so update this when moving hosts.
+          SSH_KNOWN_HOSTS: treestats.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKgcAs+ZgggW1lV9bbcDbBOLEHI/AcMb6ca6lC8CCvG8
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -t rsa treestats.net >> ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           git push "$GIT_REMOTE_URL" main
