@@ -259,6 +259,23 @@ content:
     name: treestats_secret
     obscured: true
   children: []
+- id: 05cd4fe6-7caf-428f-bb37-059ffc97b414
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Optional error reporting. Copy the DSN from Sentry under Project Settings, Client Keys (DSN). Leave it blank to turn error reporting off. The smoke test sends a test event to confirm Sentry accepts it.'
+    styles: {}
+  children: []
+- id: b290ce80-5926-41ab-9d97-26b6cd526906
+  type: local-var
+  props:
+    name: sentry_dsn
+    obscured: true
+  children: []
 - id: ee6f134a-b5e5-4301-a464-a506bf88b69c
   type: paragraph
   props:
@@ -950,6 +967,11 @@ content:
         # It is Ruby code full of quotes, so pass it encoded to keep it intact.
         sudo dokku config:set --no-restart --encoded "$APP" \
           TREESTATS_SECRET="$(printf %s "$TREESTATS_SECRET_VALUE" | base64 -w0)" >/dev/null
+      fi
+
+      SENTRY_DSN_VALUE={{ var.sentry_dsn | default('') | shellquote }}
+      if [ -n "$SENTRY_DSN_VALUE" ]; then
+        sudo dokku config:set --no-restart "$APP" SENTRY_DSN="$SENTRY_DSN_VALUE" >/dev/null
       fi
 
       sudo dokku git:set "$APP" deploy-branch main
@@ -1859,6 +1881,26 @@ content:
           exit 1
         fi
         echo "Upload validation works"
+      fi
+
+      # The app ignores delivery failures, so check that Sentry accepts this DSN.
+      dsn="$(sudo dokku config:get "$APP" SENTRY_DSN || true)"
+      if [ -n "$dsn" ]; then
+        if [[ ! "$dsn" =~ ^https://([^:@/]+)(:[^@/]*)?@([^/]+)/([0-9]+)$ ]]; then
+          echo "ERROR: SENTRY_DSN is not a valid DSN" >&2
+          exit 1
+        fi
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H 'Content-Type: application/json' \
+          -H "X-Sentry-Auth: Sentry sentry_version=7, sentry_client=treestats-runbook/1.0, sentry_key=${BASH_REMATCH[1]}" \
+          -d '{"message":"treestats runbook smoke test","level":"info","platform":"other"}' \
+          "https://${BASH_REMATCH[3]}/api/${BASH_REMATCH[4]}/store/" || true)"
+        if [ "$code" != 200 ]; then
+          echo "ERROR: Sentry returned $code for the test event" >&2
+          exit 1
+        fi
+        echo "Sentry accepted a test event"
+      else
+        echo "SENTRY_DSN is not set (error reporting is off)"
       fi
 
       # Published ports bypass UFW, so no container should have one.
