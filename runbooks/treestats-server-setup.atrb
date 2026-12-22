@@ -820,7 +820,7 @@ content:
     code: |
       set -euo pipefail
 
-      sudo apt-get install -y ufw fail2ban
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ufw fail2ban
 
       sudo ufw default deny incoming
       sudo ufw default allow outgoing
@@ -1466,6 +1466,75 @@ content:
       echo "redis backup authenticated: $(sudo dokku redis:info "$REDIS" --backup-authenticated)"
       sudo dokku redis:backup-schedule-cat "$REDIS"
 
+      # Alert by email if either backup is missing from S3 an hour after they run.
+      sudo tee /usr/local/bin/check_backups.sh >/dev/null <<'CHECK_SCRIPT'
+      #!/bin/sh
+      # Email an alert unless S3 holds a recent Mongo and a recent Redis backup.
+      # This looks at S3 itself, so it also catches backup jobs that never ran.
+      #
+      # Usage: check_backups.sh [--print]   (--print reports without sending email)
+      set -eu
+
+      MONGO="${MONGO_SERVICE:-mongo}"
+      REDIS="${REDIS_SERVICE:-redis}"
+      S3_BUCKET="${S3_BUCKET:-treestats-backups}"
+      AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-west-2}"
+      S3BACKUP_IMAGE="${S3BACKUP_IMAGE:-dokku/s3backup:0.20.0}"
+      MAX_AGE_HOURS="${MAX_AGE_HOURS:-20}"
+      MIN_BYTES="${MIN_BYTES:-1024}"
+
+      creds="/var/lib/dokku/services/mongo/$MONGO/backup"
+      AWS_ACCESS_KEY_ID="$(cat "$creds/AWS_ACCESS_KEY_ID")"
+      AWS_SECRET_ACCESS_KEY="$(cat "$creds/AWS_SECRET_ACCESS_KEY")"
+      export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
+      since="$(date -u -d "$MAX_AGE_HOURS hours ago" +%Y-%m-%dT%H:%M:%S)"
+
+      newest() {
+        docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+          --entrypoint aws "$S3BACKUP_IMAGE" s3api list-objects-v2 \
+          --bucket "$S3_BUCKET" --prefix "$1" --output text \
+          --query "sort_by(Contents || \`[]\`, &LastModified)[?LastModified>='$since' && Size>=\`$MIN_BYTES\`] | [-1].[Key,Size,LastModified]" 2>&1
+      }
+
+      report=""
+      failed=0
+      for prefix in "mongo-$MONGO-" "redis-$REDIS-"; do
+        if found="$(newest "$prefix")" && case "$found" in "$prefix"*) true ;; *) false ;; esac; then
+          line="OK: $found"
+        else
+          line="MISSING: no $prefix* backup in the last $MAX_AGE_HOURS hours ($found)"
+          failed=1
+        fi
+        report="$report$line
+      "
+      done
+      printf '%s' "$report"
+      [ "$failed" = 1 ] || exit 0
+      [ "${1:-}" = --print ] && exit 1
+
+      to="$(awk '$1 == "from" { print $2; exit }' /etc/msmtprc)"
+      printf 'To: %s\nSubject: [treestats] BACKUP PROBLEM on %s\n\n%s\nLogs: /var/log/dokku/\n' \
+        "$to" "$(hostname)" "$report" | msmtp -a default "$to"
+      exit 1
+      CHECK_SCRIPT
+      sudo chown root:root /usr/local/bin/check_backups.sh
+      sudo chmod 0750 /usr/local/bin/check_backups.sh
+      sudo sh -n /usr/local/bin/check_backups.sh
+
+      sudo tee /etc/cron.d/treestats-backup-check >/dev/null <<EOF
+      SHELL=/bin/sh
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      MAILTO=""
+      MONGO_SERVICE=$MONGO
+      REDIS_SERVICE=$REDIS
+      S3_BUCKET=$S3_BUCKET
+      AWS_DEFAULT_REGION=$AWS_REGION
+      S3BACKUP_IMAGE=$S3BACKUP_IMAGE
+      0 1 * * * root /usr/local/bin/check_backups.sh >> /var/log/dokku/backup-check.log 2>&1
+      EOF
+      sudo chown root:root /etc/cron.d/treestats-backup-check
+      sudo chmod 0644 /etc/cron.d/treestats-backup-check
+
       sudo /usr/local/bin/backup_mongo.sh --version
 
       sudo cat /etc/cron.d/treestats-mongo-backup
@@ -1846,13 +1915,19 @@ content:
       SMTP_USER="{{ var.smtp_user }}"
       SMTP_PASSWORD={{ var.smtp_password | default('') | shellquote }}
 
+      # A blank password is fine if /etc/msmtprc was already written by hand.
+      WRITE_CONFIG=1
       if [ -z "$SMTP_FROM" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASSWORD" ] || \
          [ "$SMTP_FROM" = "alerts@example.com" ] || [ "$SMTP_USER" = "alerts@example.com" ]; then
-        echo "Skipping msmtp setup: set smtp_from, smtp_user, and smtp_password to enable email."
-        exit 0
+        if ! sudo test -s /etc/msmtprc; then
+          echo "Skipping msmtp setup: set smtp_from, smtp_user, and smtp_password to enable email."
+          exit 0
+        fi
+        WRITE_CONFIG=0
       fi
 
-      sudo apt-get install -y msmtp msmtp-mta
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y msmtp msmtp-mta
+      if [ "$WRITE_CONFIG" = 1 ]; then
       sudo install -m 0600 /dev/null /etc/msmtprc
       sudo tee /etc/msmtprc >/dev/null <<EOF
       defaults
@@ -1862,6 +1937,7 @@ content:
       tls_trust_file /etc/ssl/certs/ca-certificates.crt
       logfile /var/log/msmtp.log
       set_from_header on
+      aliases /etc/aliases
 
       account gmail
       host $SMTP_HOST
@@ -1871,10 +1947,23 @@ content:
       password $SMTP_PASSWORD
       account default : gmail
       EOF
+      fi
       sudo chown root:root /etc/msmtprc
       sudo chmod 0600 /etc/msmtprc
 
-      printf 'Subject: treestats msmtp test\n\nmsmtp is configured on %s.\n' "$(hostname)" | sudo msmtp "$SMTP_FROM"
+      # Without an alias, mail addressed to root has nowhere to go.
+      SMTP_FROM="$(sudo awk '$1 == "from" { print $2; exit }' /etc/msmtprc)"
+      [ -n "$SMTP_FROM" ] || { echo "ERROR: no from address in /etc/msmtprc" >&2; exit 1; }
+      printf 'default: %s\n' "$SMTP_FROM" | sudo tee /etc/aliases >/dev/null
+
+      sudo tee /etc/apt/apt.conf.d/52unattended-upgrades-mail >/dev/null <<'EOF'
+      Unattended-Upgrade::Mail "root";
+      Unattended-Upgrade::MailReport "on-change";
+      EOF
+
+      # Addressed to root, so this tests the alias as well as the login.
+      printf 'To: root\nSubject: treestats msmtp test\n\nmsmtp is configured on %s.\n' "$(hostname)" | sudo sendmail root
+      echo "Test email sent to $SMTP_FROM"
     outputVisible: true
     dependency: "{}"
     terminalRows: 20
