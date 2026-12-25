@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Ruby 3.4.9 (see `.ruby-version`)
+- Ruby 4.0.10 (see `.ruby-version`)
 - MongoDB 7
 - Redis 7
 - Bundler
