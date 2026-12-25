@@ -1,11 +1,11 @@
 {
 	"name": "Ruby",
-	"image": "mcr.microsoft.com/devcontainers/ruby:3-bullseye",
+	"image": "mcr.microsoft.com/devcontainers/ruby:4.0-bookworm",
 	"features": {
 		"ghcr.io/devcontainers/features/node:1": {
 			"version": "lts"
 		},
-		"ghcr.io/devcontainers/features/docker-in-docker:1": {}
+		"ghcr.io/devcontainers/features/docker-in-docker:4": {}
 	},
 	"forwardPorts": [9292],
 	"postCreateCommand": "bundle && docker compose up -d",
