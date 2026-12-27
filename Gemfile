@@ -38,9 +38,11 @@ end
 group :production do
   gem 'newrelic_rpm'
   gem 'sentry-resque'
-  gem 'sentry-ruby'
   gem 'sentry-sidekiq'
 end
+
+# The Sentry specs need this too. Everything that uses it requires it explicitly.
+gem 'sentry-ruby', groups: [:production, :test], require: false
 
 group :test do
   gem 'minitest'
