@@ -1,0 +1,12 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=""
+
+# Live Mongo backup using the CPU-compatible mongodump image and the existing
+# dokku/s3backup upload format. Runs daily at midnight server time (Eastern),
+# which is 9pm Pacific; this matches the existing backup timestamps.
+#
+# The backup script sends a success email through msmtp to the `from` address
+# in /etc/msmtprc. Add NOTIFY_EMAIL=... above the cron line to override it.
+# Install backup_mongo.sh in /usr/local/bin.
+0 0 * * * root /usr/local/bin/backup_mongo.sh >> /var/log/dokku/mongo.mongo.backup.log 2>&1
