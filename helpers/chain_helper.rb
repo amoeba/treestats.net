@@ -1,4 +1,7 @@
 class AllegianceChain
+  MAX_PATRONS = 200
+  MAX_NODES = 10_000
+
   def initialize(server, name)
     @server = server
     @name = name
@@ -10,103 +13,104 @@ class AllegianceChain
     walk_chain_it(highest_patron)
   end
 
+  # The route checks Redis between the upward and downward traversals.
   def find_highest_patron
-    highest_patron = nil
+    patrons = links_for(@name, 'p.name', MAX_PATRONS)
+    return nil unless patrons.key?(@name)
 
-    # Find the character
-    begin
-      character = Character.unscoped.find_by(server: @server, name: @name)
-    rescue Mongoid::Errors::DocumentNotFound
-      return nil
+    current = @name
+    MAX_PATRONS.times do
+      patron = patrons[current]
+      break unless patron
+
+      current = patron
     end
-
-    # Return early if no patron
-    return character.name if !character.patron
-
-    highest_patron = character.patron['name']
-
-    # Do the finding
-    patron = Character.unscoped.find_by(server: @server, name: highest_patron)
-
-    # Traverse upward toward the ultimate patron
-    limit = 200
-
-    while patron
-      limit -= 1
-
-      highest_patron = patron.name
-
-      return highest_patron if limit <= 0
-
-      if patron.patron
-        patron = Character.unscoped.find_by(server: @server, name: patron.patron['name'])
-      else
-        return highest_patron
-      end
-    end
-
-    highest_patron
-  end
-
-  def walk_chain(current, level = 0)
-    character = Character.unscoped.find_by(server: @server, name: current['name'])
-
-    return if character.nil?
-    return unless character['vassals']
-    return if level > 200
-
-    current.merge!('children' => [])
-
-    character['vassals'].each_with_index do |vassal, i|
-      current['children'] << { 'name' => vassal['name'] }
-      puts "Walking chain to #{current['children'][i]} at level #{level}"
-      walk_chain(current['children'][i], level + 1)
-    end
+    current
   end
 
   def walk_chain_it(start)
+    vassals = links_for(start, 'v.name', MAX_NODES - 1)
     tree = { 'name' => start, 'children' => nil }
-    cursors = [tree]
-    seen = {} # Hash of names to avoid cycles
+    pending = [tree]
+    seen = { start => true }
 
-    max_it = 10000
+    MAX_NODES.times do
+      node = pending.pop
+      break unless node
 
-    while max_it > 0 && cursors.length > 0
-      if cursors.last.key?('children') && cursors.last['children'].nil?
-        begin
-          seen[cursors.last['name']] = :seen
+      name = node['name']
+      next unless vassals.key?(name)
 
-          record = Character.unscoped.find_by(server: @server, name: cursors.last['name'])
-
-          if record['vassals'].nil? || record['vassals'].length == 0
-            cursors.last.reject! { |k, v| k == 'children' }
-          else
-            cursors.last['children'] = record['vassals']
-              .filter { |v| !seen[v['name']] }
-              .sort_by { |v| v['name'] }
-              .map { |v| { 'name' => v['name'], 'children' => nil } }
-          end
-        rescue Mongoid::Errors::DocumentNotFound
-          next_record = nil
-        end
+      children = vassals[name]
+      if children.nil? || children.empty?
+        node.delete('children')
+        next
       end
 
-      if cursors.last['children']
-        next_record = cursors.last['children'].find { |v| v.key?('children') && v['children'].nil? }
-      else
-        next_record = nil
-      end
+      node['children'] = children.sort.filter_map do |child|
+        next if seen[child]
 
-      if next_record
-        idx = cursors.last['children'].map { |v| v['name'] }.find_index(next_record['name'])
-        cursors << cursors.last['children'][idx]
-      else
-        cursors.pop
+        seen[child] = true
+        { 'name' => child, 'children' => nil }
       end
-
-      max_it -= 1
+      node['children'].reverse_each { |child| pending << child }
     end
 
     tree
+  end
+
+  private
+
+  def links_for(start, field, max_depth)
+    graph_links(start, field, max_depth)
+  rescue Mongo::Error::OperationFailure => error
+    # MongoDB 7 limits $graphLookup to 100 MB, including full character records.
+    raise unless error.code == 40099
+
+    links_by_level(start, field, max_depth)
+  end
+
+  def graph_links(start, field, max_depth)
+    # Use the stored Mongoid names. Both the starting character and every
+    # recursive match must belong to this server.
+    collection = Character.collection
+    collection.aggregate([
+      { '$match' => { 's' => @server, 'n' => start } },
+      { '$limit' => 1 },
+      { '$project' => { '_id' => 0, 'n' => 1 } },
+      { '$graphLookup' => {
+        'from' => collection.name,
+        'startWith' => '$n',
+        'connectFromField' => field,
+        'connectToField' => 'n',
+        'restrictSearchWithMatch' => { 's' => @server },
+        'maxDepth' => max_depth,
+        'as' => 'member'
+      } },
+      # Unwind immediately so a large tree need not fit in one BSON result.
+      { '$unwind' => '$member' },
+      { '$project' => { '_id' => 0, 'name' => '$member.n', 'links' => "$member.#{field}" } }
+    ]).to_h { |row| [row['name'], row['links']] }
+  end
+
+  def links_by_level(start, field, max_depth)
+    links = {}
+    pending = [start]
+    (max_depth + 1).times do
+      break if pending.empty?
+
+      following = []
+      pending.each_slice(500) do |names|
+        Character.collection.aggregate([
+          { '$match' => { 's' => @server, 'n' => { '$in' => names } } },
+          { '$project' => { '_id' => 0, 'name' => '$n', 'links' => "$#{field}" } }
+        ]).each do |row|
+          links[row['name']] = row['links']
+          following.concat(Array(row['links']))
+        end
+      end
+      pending = following.uniq.reject { |name| links.key?(name) }
+    end
+    links
   end
 end
