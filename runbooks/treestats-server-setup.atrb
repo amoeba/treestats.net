@@ -1444,7 +1444,8 @@ content:
       BACKUP_SCRIPT
       sudo sed -i '1{/^$/d;}' /usr/local/bin/backup_mongo.sh
 
-      sudo chown root:root /usr/local/bin/backup_mongo.sh
+      # Docker group members can run --no-upload dumps without sudo.
+      sudo chown root:docker /usr/local/bin/backup_mongo.sh
       sudo chmod 0750 /usr/local/bin/backup_mongo.sh
       sudo sh -n /usr/local/bin/backup_mongo.sh
 
