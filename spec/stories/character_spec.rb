@@ -238,6 +238,16 @@ describe "CharacterStory" do
       last_response.body
     end
 
+    # Uploads may drop or rename "??" entries, but stored characters can have them.
+    def store_and_get_page(fields)
+      upload_and_get_page
+      Character.find_by(name: 'Partial', server: 'test').set(fields)
+
+      get '/test/Partial'
+      assert_equal 200, last_response.status
+      last_response.body
+    end
+
     def stat(body, name)
       body[/<td class="attribs_name">#{name}<\/td>\s*<td class="attribs_base right">(.*?)<\/td>/m, 1]
         .gsub(/<[^>]*>/, '').split.join(' ')
@@ -252,13 +262,12 @@ describe "CharacterStory" do
     end
 
     # The plugin sometimes sends "??" in place of a name it could not read.
-    it "leaves health blank when it was uploaded as ??" do
-      @payload['vitals'] = {
+    it "leaves health blank when it is stored as ??" do
+      body = store_and_get_page(vitals: {
         '??' => { 'name' => '??', 'base' => 28 },
         'stamina' => { 'name' => 'Stamina', 'base' => 55 },
         'mana' => { 'name' => 'Mana', 'base' => 10 }
-      }
-      body = upload_and_get_page
+      })
 
       assert_equal '', stat(body, 'Health')
       assert_equal '55 / 55', stat(body, 'Stamina')
@@ -274,14 +283,10 @@ describe "CharacterStory" do
     end
 
     it "renders a stored skill named ??" do
-      upload_and_get_page
-      Character.find_by(name: 'Partial', server: 'test').set(skills: {
+      body = store_and_get_page(skills: {
         '??' => { 'name' => '??', 'base' => 7, 'training' => 'Trained' },
         'run' => { 'name' => 'run', 'base' => 60, 'training' => 'Trained' }
       })
-      get '/test/Partial'
-      assert_equal 200, last_response.status
-      body = last_response.body
 
       assert_includes body, '<td class="skill_name">??</td>'
       assert_includes body, '<td class="skill_name">Run</td>'
