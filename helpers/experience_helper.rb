@@ -280,6 +280,7 @@ module ExperienceHelper
   MAX_LEVEL = 275
 
   def self.xp_for_next_level(character)
+    return if character['level'].nil? || character['total_xp'].nil?
     return "Infinity" if character['level'] >= MAX_LEVEL
 
     next_level = character['level'] + 1
@@ -289,7 +290,7 @@ module ExperienceHelper
   end
 
   def self.level_percent(character)
-    return 0.0 if character['level'] >= MAX_LEVEL
+    return 0.0 if character['level'].nil? || character['level'] >= MAX_LEVEL
 
     current_level_xp = EXPERIENCE_BY_LEVEL[character['level']]
     next_level_xp = EXPERIENCE_BY_LEVEL[character['level'] + 1]

@@ -33,7 +33,7 @@
     - else
       %a{:href => "https://github.com/amoeba/treestats/releases"} Decal Plugin
 
-  - if @character.attribs
+  - if @character.attribs || @character.vitals || @character.skills
     .tabcontainer
       .tabbar
         .tab.active Attributes
