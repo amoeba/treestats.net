@@ -8,6 +8,19 @@ module CharacterHelper
     "self" => "Self"
   }
 
+  VITALS = ["health", "stamina", "mana"]
+
+  # The plugin can send "??" for a vital whose name it could not read. When the
+  # other two are present, it can only be the third, so give it that name.
+  # Returns the vitals unchanged when the name is not certain.
+  def self.recover_vital(vitals)
+    missing = VITALS - vitals.keys
+    garbled = vitals["??"]
+    return vitals unless garbled.is_a?(Hash) && missing.length == 1
+
+    vitals.except("??").merge(missing.first => garbled.merge("name" => missing.first.capitalize))
+  end
+
   def self.parse_birth(birth)
     parsed = nil
 

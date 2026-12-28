@@ -137,7 +137,28 @@ describe UploadPayload do
     assert_nil result.payload["level"]
   end
 
-  it "drops stats whose name the plugin could not read" do
+  it "names the garbled vital when the other two are present" do
+    vitals = {
+      "health" => {"name" => "Health", "base" => 28},
+      "stamina" => {"name" => "Stamina", "base" => 55},
+      "mana" => {"name" => "Mana", "base" => 10}
+    }
+
+    vitals.each_key do |name|
+      garbled = vitals.except(name).merge("??" => {"name" => "??", "base" => vitals[name]["base"]})
+
+      assert_equal vitals, sanitize("server" => "s", "name" => "n", "vitals" => garbled).payload["vitals"]
+    end
+  end
+
+  it "keeps the named vitals when a garbled one is extra" do
+    vitals = {"health" => {"base" => 28}, "stamina" => {"base" => 55}, "mana" => {"base" => 10}}
+    result = sanitize("server" => "s", "name" => "n", "vitals" => vitals.merge("??" => {"base" => 1}))
+
+    assert_equal vitals, result.payload["vitals"]
+  end
+
+  it "drops stats it cannot name" do
     result = sanitize(
       "server" => "s", "name" => "n",
       "vitals" => {"??" => {"name" => "??", "base" => 28}, "mana" => {"name" => "Mana", "base" => 10}},
