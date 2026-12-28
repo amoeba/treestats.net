@@ -1,7 +1,15 @@
-# spec/stories/tree_spec
+# spec/stories/chain_spec.rb
+
+require_relative '../story_helper.rb'
 
 describe "ChainStory" do
   before do
+    Character.all.destroy
+  end
+
+  # These characters are inserted without timestamps, which breaks any later
+  # test that shows the latest uploads.
+  after do
     Character.all.destroy
   end
 
