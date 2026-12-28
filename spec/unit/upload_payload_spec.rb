@@ -136,4 +136,17 @@ describe UploadPayload do
     assert_nil result.payload["patron"]
     assert_nil result.payload["level"]
   end
+
+  it "drops stats whose name the plugin could not read" do
+    result = sanitize(
+      "server" => "s", "name" => "n",
+      "vitals" => {"??" => {"name" => "??", "base" => 28}, "mana" => {"name" => "Mana", "base" => 10}},
+      "attribs" => {"??" => {"name" => "??", "base" => 100}},
+      "skills" => {"??" => {"name" => "??", "base" => 7}, "run" => {"name" => "run", "base" => 60}}
+    )
+
+    assert_equal({"mana" => {"name" => "Mana", "base" => 10}}, result.payload["vitals"])
+    assert_equal({}, result.payload["attribs"])
+    assert_equal({"run" => {"name" => "run", "base" => 60}}, result.payload["skills"])
+  end
 end

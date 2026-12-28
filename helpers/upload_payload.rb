@@ -85,7 +85,9 @@ module UploadPayload
     when *Character::UPLOAD_INTEGER_FIELDS
       integer(key, value)
     when *Character::UPLOAD_OBJECT_FIELDS
-      hash(key, value)
+      # The plugin can send "??" for a stat whose name it could not read. Without
+      # the name the value is unusable, so drop it and keep the rest.
+      hash(key, value).except("??")
     when *Character::UPLOAD_PERSON_FIELDS
       person(key, value)
     when *Character::UPLOAD_VASSAL_FIELDS
