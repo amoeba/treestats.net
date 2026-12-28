@@ -1,3 +1,4 @@
+- skills = (@character['skills'] || {}).compact
 :plain
   #{@character[:name]} is level #{@character[:level]}
   #{@character[:name]} is a #{@character[:gender]}
@@ -6,15 +7,15 @@
 
 :plain
   #{@character[:name]} is specialized in the following skills:
-- @character['skills'].select { |key,value| value['training'] == "Specialized"}.sort.each do |skill|
-  = "- #{skill[1]["name"].split("_").map(&:capitalize).join(" ")}"
+- skills.select { |key,value| value['training'] == "Specialized"}.sort.each do |skill|
+  = "- #{skill[1]["name"].to_s.split("_").map(&:capitalize).join(" ")}"
 =""
 
 
 :plain
   #{@character[:name]} is trained in the following skills:
-- @character['skills'].select { |key,value| value['training'] == "Trained"}.sort.each do |skill|
-  = "- #{skill[1]["name"].split("_").map(&:capitalize).join(" ")}"
+- skills.select { |key,value| value['training'] == "Trained"}.sort.each do |skill|
+  = "- #{skill[1]["name"].to_s.split("_").map(&:capitalize).join(" ")}"
 
 =""
 - if @character[:monarch] && @character[:monarch][:name] == @character[:name]
@@ -25,7 +26,7 @@
   :plain
     #{@character[:name]}'s vassals names are:
   :plain
-    #{@character[:vassals].map { |v| "- " + v[:name] }.join("\n")}
+    #{(@character[:vassals] || []).map { |v| "- " + v[:name] }.join("\n")}
 - else
   :plain
     #{@character[:name]} has #{@character[:followers]} followers
