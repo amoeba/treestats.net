@@ -85,7 +85,11 @@ module UploadPayload
     when *Character::UPLOAD_INTEGER_FIELDS
       integer(key, value)
     when *Character::UPLOAD_OBJECT_FIELDS
-      hash(key, value)
+      # The plugin can send "??" for a stat whose name it could not read. Drop it
+      # unless it is a vital that can be identified, and keep the rest.
+      object = hash(key, value)
+      object = CharacterHelper.recover_vital(object) if key == "vitals"
+      object.except("??")
     when *Character::UPLOAD_PERSON_FIELDS
       person(key, value)
     when *Character::UPLOAD_VASSAL_FIELDS
