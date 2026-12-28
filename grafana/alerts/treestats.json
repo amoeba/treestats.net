@@ -1,0 +1,211 @@
+{
+  "title": "TreeStats",
+  "folderUid": "treestats",
+  "interval": 60,
+  "rules": [
+    {
+      "uid": "treestats-high-throughput",
+      "folderUID": "treestats",
+      "ruleGroup": "TreeStats",
+      "title": "High throughput",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "queryType": "",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "fg8nwc0ioxvy8a",
+          "model": {
+            "expr": "sum(rate(ruby_http_requests_total{app=\"treestats-production\"}[5m])) * 60",
+            "instant": true,
+            "intervalMs": 1000,
+            "maxDataPoints": 43200,
+            "range": false,
+            "refId": "A"
+          }
+        },
+        {
+          "refId": "C",
+          "queryType": "",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "conditions": [
+              {
+                "evaluator": {
+                  "params": [
+                    500
+                  ],
+                  "type": "gt"
+                }
+              }
+            ],
+            "expression": "A",
+            "intervalMs": 1000,
+            "maxDataPoints": 43200,
+            "refId": "C",
+            "type": "threshold"
+          }
+        }
+      ],
+      "updated": "2026-12-28T20:18:04Z",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "for": "10m",
+      "keep_firing_for": "0s",
+      "annotations": {
+        "__dashboardUid__": "treestats-production",
+        "__panelId__": "1",
+        "description": "More than 500 requests per minute for 10 minutes. About 115 is typical.",
+        "summary": "{{ printf \"%.0f\" $values.A.Value }} requests per minute"
+      },
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "Discord"
+      },
+      "record": null
+    },
+    {
+      "uid": "treestats-low-memory",
+      "folderUID": "treestats",
+      "ruleGroup": "TreeStats",
+      "title": "Low memory",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "queryType": "",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "fg8nwc0ioxvy8a",
+          "model": {
+            "expr": "max by (host) (node_memory_MemAvailable_bytes) / max by (host) (node_memory_MemTotal_bytes)",
+            "instant": true,
+            "intervalMs": 1000,
+            "maxDataPoints": 43200,
+            "range": false,
+            "refId": "A"
+          }
+        },
+        {
+          "refId": "C",
+          "queryType": "",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "conditions": [
+              {
+                "evaluator": {
+                  "params": [
+                    0.05
+                  ],
+                  "type": "lt"
+                }
+              }
+            ],
+            "expression": "A",
+            "intervalMs": 1000,
+            "maxDataPoints": 43200,
+            "refId": "C",
+            "type": "threshold"
+          }
+        }
+      ],
+      "updated": "2026-12-28T20:18:04Z",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "for": "10m",
+      "keep_firing_for": "0s",
+      "annotations": {
+        "__dashboardUid__": "treestats-production",
+        "__panelId__": "4",
+        "description": "Less than 5% of memory was available for 10 minutes.",
+        "summary": "{{ humanizePercentage $values.A.Value }} of memory left on the {{ $labels.host }} server"
+      },
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "Discord"
+      },
+      "record": null
+    },
+    {
+      "uid": "treestats-low-disk",
+      "folderUID": "treestats",
+      "ruleGroup": "TreeStats",
+      "title": "Low disk space",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "queryType": "",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "fg8nwc0ioxvy8a",
+          "model": {
+            "expr": "max by (host) (node_filesystem_avail_bytes{mountpoint=\"/\"}) / max by (host) (node_filesystem_size_bytes{mountpoint=\"/\"})",
+            "instant": true,
+            "intervalMs": 1000,
+            "maxDataPoints": 43200,
+            "range": false,
+            "refId": "A"
+          }
+        },
+        {
+          "refId": "C",
+          "queryType": "",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "conditions": [
+              {
+                "evaluator": {
+                  "params": [
+                    0.15
+                  ],
+                  "type": "lt"
+                }
+              }
+            ],
+            "expression": "A",
+            "intervalMs": 1000,
+            "maxDataPoints": 43200,
+            "refId": "C",
+            "type": "threshold"
+          }
+        }
+      ],
+      "updated": "2026-12-28T20:18:04Z",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "for": "5m",
+      "keep_firing_for": "0s",
+      "annotations": {
+        "__dashboardUid__": "treestats-production",
+        "__panelId__": "5",
+        "description": "Less than 15% of the root disk is free.",
+        "summary": "{{ humanizePercentage $values.A.Value }} of disk left on the {{ $labels.host }} server"
+      },
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "Discord"
+      },
+      "record": null
+    }
+  ]
+}

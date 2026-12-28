@@ -114,6 +114,50 @@ namespace :assets do
   end
 end
 
+namespace :grafana do
+  # Uses GRAFANA_TOKEN, and GRAFANA_URL if set. UID_ONLY limits the task to one
+  # dashboard, and can name a new one to pull.
+  sync_grafana = lambda do |dashboard:, alerts:|
+    require_relative 'lib/grafana_sync'
+    token = ENV['GRAFANA_TOKEN'].to_s
+    abort 'Set GRAFANA_TOKEN to a Grafana service account token.' if token.empty?
+
+    sync = GrafanaSync.new(url: ENV.fetch('GRAFANA_URL', 'https://stats.treestats.net'), token: token)
+    begin
+      (ENV['UID_ONLY'] ? [ENV['UID_ONLY']] : sync.uids).each { |uid| dashboard.call(sync, uid) }
+      sync.alert_files.each { |file| alerts.call(sync, file, "alerts/#{File.basename(file, '.json')}") } unless ENV['UID_ONLY']
+    rescue GrafanaSync::Error => e
+      abort e.message
+    end
+  end
+
+  desc 'Copy dashboards and alerts from grafana/ to Grafana (FORCE=1 overwrites newer changes there)'
+  task :push do
+    force = ENV['FORCE'] == '1'
+    sync_grafana.call(
+      dashboard: ->(sync, uid) { sync.push(uid, force: force); puts "Pushed #{uid}" },
+      alerts: ->(sync, file, name) { sync.push_alerts(file, force: force); puts "Pushed #{name}" }
+    )
+  end
+
+  desc 'Copy dashboards and alerts from Grafana to grafana/'
+  task :pull do
+    sync_grafana.call(
+      dashboard: ->(sync, uid) { sync.pull(uid); puts "Pulled #{uid}" },
+      alerts: ->(sync, file, name) { sync.pull_alerts(file); puts "Pulled #{name}" }
+    )
+  end
+
+  desc 'Check whether grafana/ matches Grafana'
+  task :status do
+    show = ->(name, same) { puts "#{name}: #{same ? 'in sync' : 'differs'}" }
+    sync_grafana.call(
+      dashboard: ->(sync, uid) { show.call(uid, sync.in_sync?(uid)) },
+      alerts: ->(sync, file, name) { show.call(name, sync.alerts_in_sync?(file)) }
+    )
+  end
+end
+
 # Testing
 task :test do
   ENV['RACK_ENV'] = 'test'
