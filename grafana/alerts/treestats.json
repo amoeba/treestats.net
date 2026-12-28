@@ -4,128 +4,8 @@
   "interval": 60,
   "rules": [
     {
-      "uid": "treestats-app-missing",
-      "title": "App not reporting",
-      "ruleGroup": "TreeStats",
-      "folderUID": "treestats",
-      "condition": "C",
-      "for": "5m",
-      "noDataState": "Alerting",
-      "execErrState": "Alerting",
-      "data": [
-        {
-          "refId": "A",
-          "relativeTimeRange": {
-            "from": 600,
-            "to": 0
-          },
-          "datasourceUid": "fg8nwc0ioxvy8a",
-          "model": {
-            "refId": "A",
-            "expr": "count(ruby_rss{app=\"treestats-production\",type=\"web\"}) or vector(0)",
-            "instant": true,
-            "range": false
-          }
-        },
-        {
-          "refId": "C",
-          "relativeTimeRange": {
-            "from": 0,
-            "to": 0
-          },
-          "datasourceUid": "__expr__",
-          "model": {
-            "refId": "C",
-            "type": "threshold",
-            "expression": "A",
-            "conditions": [
-              {
-                "evaluator": {
-                  "type": "lt",
-                  "params": [
-                    1
-                  ]
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "annotations": {
-        "summary": "The app has stopped reporting metrics",
-        "description": "The web process, the metrics process or Alloy may be down.",
-        "__dashboardUid__": "treestats-production",
-        "__panelId__": "1"
-      },
-      "labels": {},
-      "isPaused": false,
-      "notification_settings": {
-        "receiver": "Discord"
-      }
-    },
-    {
-      "uid": "treestats-server-errors",
-      "title": "Server errors",
-      "ruleGroup": "TreeStats",
-      "folderUID": "treestats",
-      "condition": "C",
-      "for": "5m",
-      "noDataState": "OK",
-      "execErrState": "KeepLast",
-      "data": [
-        {
-          "refId": "A",
-          "relativeTimeRange": {
-            "from": 600,
-            "to": 0
-          },
-          "datasourceUid": "fg8nwc0ioxvy8a",
-          "model": {
-            "refId": "A",
-            "expr": "(sum(rate(ruby_http_requests_total{app=\"treestats-production\",status=~\"5..\"}[5m])) or vector(0)) / sum(rate(ruby_http_requests_total{app=\"treestats-production\"}[5m]))",
-            "instant": true,
-            "range": false
-          }
-        },
-        {
-          "refId": "C",
-          "relativeTimeRange": {
-            "from": 0,
-            "to": 0
-          },
-          "datasourceUid": "__expr__",
-          "model": {
-            "refId": "C",
-            "type": "threshold",
-            "expression": "A",
-            "conditions": [
-              {
-                "evaluator": {
-                  "type": "gt",
-                  "params": [
-                    0.05
-                  ]
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "annotations": {
-        "summary": "{{ humanizePercentage $values.A.Value }} of requests are failing",
-        "description": "More than 5% of requests returned a 5xx status for 5 minutes.",
-        "__dashboardUid__": "treestats-production",
-        "__panelId__": "2"
-      },
-      "labels": {},
-      "isPaused": false,
-      "notification_settings": {
-        "receiver": "Discord"
-      }
-    },
-    {
-      "uid": "treestats-slow-responses",
-      "title": "Slow responses",
+      "uid": "treestats-high-throughput",
+      "title": "High throughput",
       "ruleGroup": "TreeStats",
       "folderUID": "treestats",
       "condition": "C",
@@ -142,7 +22,7 @@
           "datasourceUid": "fg8nwc0ioxvy8a",
           "model": {
             "refId": "A",
-            "expr": "sum(rate(ruby_http_request_duration_seconds_sum{app=\"treestats-production\"}[5m])) / sum(rate(ruby_http_request_duration_seconds_count{app=\"treestats-production\"}[5m]))",
+            "expr": "sum(rate(ruby_http_requests_total{app=\"treestats-production\"}[5m])) * 60",
             "instant": true,
             "range": false
           }
@@ -163,7 +43,7 @@
                 "evaluator": {
                   "type": "gt",
                   "params": [
-                    1
+                    500
                   ]
                 }
               }
@@ -172,10 +52,10 @@
         }
       ],
       "annotations": {
-        "summary": "Responses average {{ printf \"%.1f\" $values.A.Value }} seconds",
-        "description": "The average response time was above 1 second for 10 minutes.",
+        "summary": "{{ printf \"%.0f\" $values.A.Value }} requests per minute",
+        "description": "More than 500 requests per minute for 10 minutes. About 115 is typical.",
         "__dashboardUid__": "treestats-production",
-        "__panelId__": "3"
+        "__panelId__": "1"
       },
       "labels": {},
       "isPaused": false,

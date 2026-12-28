@@ -35,11 +35,9 @@ here.
 
 | Alert | Fires when |
 |---|---|
-| App not reporting | No metrics from the web process for 5 minutes |
-| Server errors | Above 5% of requests for 5 minutes |
-| Slow responses | Average above 1 second for 10 minutes |
+| High throughput | Above 500 requests per minute for 10 minutes (about 115 is typical) |
 | Low memory | Below 5% available on either server for 10 minutes |
 | Low disk space | Below 15% free on either server for 5 minutes |
 
-Grafana cannot report that its own server is down. Use an outside uptime checker
-for that.
+Nothing here reports that the site or the Grafana server is down. Use an outside
+uptime checker for that.
