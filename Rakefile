@@ -114,6 +114,44 @@ namespace :assets do
   end
 end
 
+namespace :grafana do
+  # Uses GRAFANA_TOKEN, and GRAFANA_URL if set. UID_ONLY limits the task to one
+  # dashboard, and can name a new one to pull.
+  sync_dashboards = lambda do |&action|
+    require_relative 'lib/grafana_sync'
+    token = ENV['GRAFANA_TOKEN'].to_s
+    abort 'Set GRAFANA_TOKEN to a Grafana service account token.' if token.empty?
+
+    sync = GrafanaSync.new(url: ENV.fetch('GRAFANA_URL', 'https://stats.treestats.net'), token: token)
+    begin
+      (ENV['UID_ONLY'] ? [ENV['UID_ONLY']] : sync.uids).each { |uid| action.call(sync, uid) }
+    rescue GrafanaSync::Error => e
+      abort e.message
+    end
+  end
+
+  desc 'Copy dashboards from grafana/ to Grafana (FORCE=1 overwrites newer changes there)'
+  task :push do
+    sync_dashboards.call do |sync, uid|
+      sync.push(uid, force: ENV['FORCE'] == '1')
+      puts "Pushed #{uid}"
+    end
+  end
+
+  desc 'Copy dashboards from Grafana to grafana/'
+  task :pull do
+    sync_dashboards.call do |sync, uid|
+      sync.pull(uid)
+      puts "Pulled #{uid}"
+    end
+  end
+
+  desc 'Check whether grafana/ matches Grafana'
+  task :status do
+    sync_dashboards.call { |sync, uid| puts "#{uid}: #{sync.in_sync?(uid) ? 'in sync' : 'differs'}" }
+  end
+end
+
 # Testing
 task :test do
   ENV['RACK_ENV'] = 'test'

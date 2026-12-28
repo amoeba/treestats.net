@@ -149,7 +149,7 @@ content:
     textAlignment: left
   content:
   - type: text
-    text: 'Containers: Docker 29 on production uses the containerd image store, so Alloy''s container metrics need containerd_host and the moby namespace set.'
+    text: 'Containers: Docker 29 on production uses the containerd image store, so cAdvisor can read containers through either Docker or containerd. Only Docker gives container names, so the containerd reader is pointed at an empty namespace.'
     styles: {}
   children: []
 - id: a9312521-705b-4a27-a8f6-866ff2660352
@@ -568,8 +568,11 @@ content:
       }
       prometheus.exporter.cadvisor "docker" {
         docker_only          = true
+        // Docker's containers live in containerd's moby namespace. cAdvisor's Docker
+        // reader needs this socket, but only that reader knows container names. An empty
+        // namespace here stops the containerd reader from claiming the containers first.
         containerd_host      = "/var/run/containerd/containerd.sock"
-        containerd_namespace = "moby"
+        containerd_namespace = "unused"
         // Disk usage walks every container filesystem, which floods the memory limit
         // with kernel cache and makes Alloy thrash.
         disabled_metrics     = ["disk"]
@@ -632,7 +635,9 @@ content:
 
       dokku network:exists monitoring >/dev/null 2>&1 || dokku network:create monitoring
       sudo docker rm -f alloy >/dev/null 2>&1 || true
-      sudo docker run -d --name alloy --restart unless-stopped \
+      # The hostname becomes the instance label. Without a fixed one, every new container
+      # would look like a new server.
+      sudo docker run -d --name alloy --hostname {{ var.app_name }} --restart unless-stopped \
         --network monitoring --privileged \
         --memory 250m --memory-swap 250m -e GOMEMLIMIT=200MiB \
         --log-opt max-size=10m --log-opt max-file=3 \
@@ -659,10 +664,12 @@ content:
       set -euo pipefail
 
       query() { curl -fsS -m 10 -G http://{{ var.grafana_ts_ip }}:9090/api/v1/query --data-urlencode "query=$1"; echo; }
+      # Match only data newer than the running Alloy; Prometheus returns old samples for 5 minutes.
+      start=$(date +%s -d "$(sudo docker inspect alloy | grep -m1 '"StartedAt"' | cut -d'"' -f4)")
       for i in $(seq 12); do
-        if query 'node_memory_MemAvailable_bytes{host="production"}' | grep -q '"value"' &&
-           query 'container_memory_working_set_bytes{name=~"{{ var.app_name }}.*"}' | grep -q '"value"'; then
-          query 'count by (name) (container_memory_working_set_bytes{name!=""})'
+        if query "timestamp(node_memory_MemAvailable_bytes{host=\"production\"}) > $start" | grep -q '"value"' &&
+           query "timestamp(container_memory_working_set_bytes{name=~\"{{ var.app_name }}.*\"}) > $start" | grep -q '"value"'; then
+          query "count by (name) (timestamp(container_memory_working_set_bytes{name!=\"\"}) > $start)"
           exit 0
         fi
         sleep 10
@@ -804,7 +811,7 @@ content:
     textAlignment: left
   content:
   - type: text
-    text: By hand, in Grafana, create one dashboard with these panels.
+    text: 'The dashboard is grafana/treestats-production.json. Create a Grafana service account with the Editor role and a token, then run: GRAFANA_TOKEN=... bundle exec rake grafana:push. See docs/monitoring.md. The main queries are:'
     styles: {}
   children: []
 - id: 73516e1d-0d70-450b-a052-1196736f38d4
