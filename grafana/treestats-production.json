@@ -1,100 +1,55 @@
 {
-  "uid": "treestats-production",
-  "title": "TreeStats production",
-  "tags": [
-    "treestats"
-  ],
-  "timezone": "browser",
-  "editable": true,
-  "graphTooltip": 1,
-  "refresh": "1m",
-  "schemaVersion": 42,
-  "time": {
-    "from": "now-6h",
-    "to": "now"
-  },
-  "templating": {
-    "list": [
-      {
-        "name": "prometheus",
-        "type": "datasource",
-        "query": "prometheus",
-        "hide": 2,
-        "regex": "",
-        "refresh": 1,
-        "options": [],
-        "includeAll": false,
-        "multi": false,
-        "current": {}
-      },
-      {
-        "name": "tempo",
-        "type": "datasource",
-        "query": "tempo",
-        "hide": 2,
-        "regex": "",
-        "refresh": 1,
-        "options": [],
-        "includeAll": false,
-        "multi": false,
-        "current": {}
-      },
-      {
-        "name": "slow",
-        "label": "Slow threshold",
-        "type": "custom",
-        "query": "100ms,500ms,1s,5s",
-        "hide": 0,
-        "includeAll": false,
-        "multi": false,
-        "options": [
-          {
-            "text": "100ms",
-            "value": "100ms",
-            "selected": false
-          },
-          {
-            "text": "500ms",
-            "value": "500ms",
-            "selected": false
-          },
-          {
-            "text": "1s",
-            "value": "1s",
-            "selected": true
-          },
-          {
-            "text": "5s",
-            "value": "5s",
-            "selected": false
-          }
-        ],
-        "current": {
-          "text": "1s",
-          "value": "1s"
-        }
-      }
-    ]
-  },
   "annotations": {
     "list": []
   },
+  "editable": true,
+  "graphTooltip": 1,
   "links": [],
   "panels": [
     {
-      "id": 1,
-      "type": "stat",
-      "title": "Requests per minute",
-      "description": "Average over the last 5 minutes.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
       },
+      "description": "Average over the last 5 minutes.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
       "gridPos": {
-        "x": 0,
-        "y": 0,
+        "h": 4,
         "w": 4,
-        "h": 4
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
       },
       "targets": [
         {
@@ -107,26 +62,50 @@
           "refId": "A"
         }
       ],
+      "title": "Requests per minute",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Share of requests answered with a 5xx status.",
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "min": 0,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "value": null,
-                "color": "text"
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
               }
             ]
           },
-          "decimals": 1
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "id": 2,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -138,22 +117,6 @@
           "values": false
         },
         "textMode": "value"
-      }
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "Server errors",
-      "description": "Share of requests answered with a 5xx status.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 0,
-        "w": 4,
-        "h": 4
       },
       "targets": [
         {
@@ -166,34 +129,50 @@
           "refId": "A"
         }
       ],
+      "title": "Server errors",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "All routes, over the last 5 minutes.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "value": null,
-                "color": "green"
+                "color": "green",
+                "value": null
               },
               {
-                "value": 0.01,
-                "color": "yellow"
+                "color": "yellow",
+                "value": 0.5
               },
               {
-                "value": 0.05,
-                "color": "red"
+                "color": "red",
+                "value": 1
               }
             ]
           },
-          "decimals": 1
+          "unit": "s"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "id": 3,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -205,22 +184,6 @@
           "values": false
         },
         "textMode": "value"
-      }
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Average response time",
-      "description": "All routes, over the last 5 minutes.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 4
       },
       "targets": [
         {
@@ -233,34 +196,50 @@
           "refId": "A"
         }
       ],
+      "title": "Average response time",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Share of memory the app server can still hand out without swapping.",
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "min": 0,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "value": null,
-                "color": "green"
+                "color": "red",
+                "value": null
               },
               {
-                "value": 0.5,
-                "color": "yellow"
+                "color": "yellow",
+                "value": 0.05
               },
               {
-                "value": 1,
-                "color": "red"
+                "color": "green",
+                "value": 0.1
               }
             ]
           },
-          "decimals": 1
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "id": 4,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -272,22 +251,6 @@
           "values": false
         },
         "textMode": "value"
-      }
-    },
-    {
-      "id": 4,
-      "type": "stat",
-      "title": "App server memory left",
-      "description": "Share of memory the app server can still hand out without swapping.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 4,
-        "h": 4
       },
       "targets": [
         {
@@ -300,34 +263,50 @@
           "refId": "A"
         }
       ],
+      "title": "App server memory left",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Root filesystem.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "value": null,
-                "color": "red"
+                "color": "red",
+                "value": null
               },
               {
-                "value": 0.05,
-                "color": "yellow"
+                "color": "yellow",
+                "value": 0.15
               },
               {
-                "value": 0.1,
-                "color": "green"
+                "color": "green",
+                "value": 0.25
               }
             ]
           },
-          "decimals": 1
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 0
+      },
+      "id": 5,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -339,22 +318,6 @@
           "values": false
         },
         "textMode": "value"
-      }
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "App server disk left",
-      "description": "Root filesystem.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
-        "h": 4
       },
       "targets": [
         {
@@ -367,34 +330,50 @@
           "refId": "A"
         }
       ],
+      "title": "App server disk left",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Root filesystem.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "value": null,
-                "color": "red"
+                "color": "red",
+                "value": null
               },
               {
-                "value": 0.15,
-                "color": "yellow"
+                "color": "yellow",
+                "value": 0.15
               },
               {
-                "value": 0.25,
-                "color": "green"
+                "color": "green",
+                "value": 0.25
               }
             ]
           },
-          "decimals": 1
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "id": 6,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -406,22 +385,6 @@
           "values": false
         },
         "textMode": "value"
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Grafana disk left",
-      "description": "Root filesystem.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 4
       },
       "targets": [
         {
@@ -434,99 +397,41 @@
           "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "red"
-              },
-              {
-                "value": 0.15,
-                "color": "yellow"
-              },
-              {
-                "value": 0.25,
-                "color": "green"
-              }
-            ]
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
+      "title": "Grafana disk left",
+      "type": "stat"
     },
     {
-      "id": 7,
-      "type": "row",
-      "title": "Requests",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 4,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 4
       },
-      "panels": []
+      "id": 7,
+      "panels": [],
+      "title": "Requests",
+      "type": "row"
     },
     {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Requests per minute, by status",
-      "description": "Status codes grouped by first digit.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${prometheus}"
-          },
-          "expr": "sum by (class) (label_replace(rate(ruby_http_requests_total{app=\"treestats-production\"}[5m]), \"class\", \"${1}xx\", \"status\", \"(.).*\")) * 60",
-          "legendFormat": "{{class}}",
-          "refId": "A"
-        }
-      ],
+      "description": "Status codes grouped by first digit.",
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "min": 0,
           "custom": {
-            "lineWidth": 0,
             "fillOpacity": 85,
+            "lineWidth": 0,
             "showPoints": "never",
             "spanNulls": 180000,
             "stacking": {
               "mode": "normal"
             }
-          }
+          },
+          "min": 0,
+          "unit": "short"
         },
         "overrides": [
           {
@@ -538,8 +443,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
+                  "fixedColor": "#338ced",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -553,8 +458,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#00a888"
+                  "fixedColor": "#00a888",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -568,8 +473,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d28e05"
+                  "fixedColor": "#d28e05",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -583,41 +488,91 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#eb6263"
+                  "fixedColor": "#eb6263",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "id": 8,
       "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
         }
-      }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum by (class) (label_replace(rate(ruby_http_requests_total{app=\"treestats-production\"}[5m]), \"class\", \"${1}xx\", \"status\", \"(.).*\")) * 60",
+          "legendFormat": "{{class}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Requests per minute, by status",
+      "type": "timeseries"
     },
     {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Average response time",
-      "description": "All routes.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
       },
+      "description": "All routes.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#338ced",
+            "mode": "fixed"
+          },
+          "custom": {
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      },
       "gridPos": {
-        "x": 12,
-        "y": 5,
+        "h": 8,
         "w": 12,
-        "h": 8
+        "x": 12,
+        "y": 5
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "targets": [
         {
@@ -630,53 +585,47 @@
           "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "min": 0,
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "spanNulls": 180000,
-            "stacking": {
-              "mode": "none"
-            }
-          },
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#338ced"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        }
-      }
+      "title": "Average response time",
+      "type": "timeseries"
     },
     {
-      "id": 10,
-      "type": "bargauge",
-      "title": "Ten slowest routes",
-      "description": "Average response time over the selected time range. Routes with few requests can rank high because of one slow request.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
       },
+      "description": "Average response time over the selected time range. Routes with few requests can rank high because of one slow request.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#338ced",
+            "mode": "fixed"
+          },
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      },
       "gridPos": {
-        "x": 0,
-        "y": 13,
+        "h": 10,
         "w": 12,
-        "h": 10
+        "x": 0,
+        "y": 13
+      },
+      "id": 10,
+      "options": {
+        "displayMode": "basic",
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": false,
+        "sizing": "auto",
+        "valueMode": "text"
       },
       "targets": [
         {
@@ -685,53 +634,53 @@
             "uid": "${prometheus}"
           },
           "expr": "sort_desc(topk(10, sum by (action) (increase(ruby_http_request_duration_seconds_sum{app=\"treestats-production\"}[$__range])) / sum by (action) (increase(ruby_http_request_duration_seconds_count{app=\"treestats-production\"}[$__range]) > 0)))",
-          "legendFormat": "{{action}}",
-          "refId": "A",
           "instant": true,
-          "range": false
+          "legendFormat": "{{action}}",
+          "range": false,
+          "refId": "A"
         }
       ],
+      "title": "Ten slowest routes",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Requests over the selected time range.",
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "min": 0,
           "color": {
-            "mode": "fixed",
-            "fixedColor": "#338ced"
-          }
+            "fixedColor": "#338ced",
+            "mode": "fixed"
+          },
+          "min": 0,
+          "unit": "short"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "id": 11,
       "options": {
-        "orientation": "horizontal",
         "displayMode": "basic",
-        "showUnfilled": false,
-        "valueMode": "text",
         "namePlacement": "left",
-        "sizing": "auto",
+        "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        }
-      }
-    },
-    {
-      "id": 11,
-      "type": "bargauge",
-      "title": "Ten busiest routes",
-      "description": "Requests over the selected time range.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
-        "h": 10
+        },
+        "showUnfilled": false,
+        "sizing": "auto",
+        "valueMode": "text"
       },
       "targets": [
         {
@@ -740,53 +689,37 @@
             "uid": "${prometheus}"
           },
           "expr": "sort_desc(topk(10, round(sum by (action) (increase(ruby_http_requests_total{app=\"treestats-production\"}[$__range])))))",
-          "legendFormat": "{{action}}",
-          "refId": "A",
           "instant": true,
-          "range": false
+          "legendFormat": "{{action}}",
+          "range": false,
+          "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#338ced"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "valueMode": "text",
-        "namePlacement": "left",
-        "sizing": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      }
+      "title": "Ten busiest routes",
+      "type": "bargauge"
     },
     {
-      "id": 12,
-      "type": "table",
-      "title": "Slow transactions",
-      "description": "Server spans slower than the Slow threshold at the top. Select a trace ID to open it.",
       "datasource": {
         "type": "tempo",
         "uid": "${tempo}"
       },
+      "description": "Server spans slower than the Slow threshold at the top. Select a trace ID to open it.",
+      "fieldConfig": {
+        "defaults": {
+          "min": null,
+          "unit": null
+        },
+        "overrides": []
+      },
       "gridPos": {
-        "x": 0,
-        "y": 23,
+        "h": 8,
         "w": 24,
-        "h": 8
+        "x": 0,
+        "y": 23
+      },
+      "id": 12,
+      "options": {
+        "showHeader": true
       },
       "targets": [
         {
@@ -794,51 +727,193 @@
             "type": "tempo",
             "uid": "${tempo}"
           },
-          "refId": "A",
-          "queryType": "traceql",
-          "tableType": "traces",
           "limit": 20,
-          "query": "{ resource.service.name = \"treestats-production\" && kind = server && duration > ${slow} }"
+          "query": "{ resource.service.name = \"treestats-production\" && kind = server && duration > ${slow} }",
+          "queryType": "traceql",
+          "refId": "A",
+          "tableType": "traces"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": null,
-          "min": null
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      }
+      "title": "Slow transactions",
+      "type": "table"
     },
     {
-      "id": 13,
-      "type": "row",
-      "title": "Containers on the production server",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 31,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 31
       },
-      "panels": []
+      "id": 13,
+      "panels": [],
+      "title": "Containers on the production server",
+      "type": "row"
     },
     {
-      "id": 14,
-      "type": "timeseries",
-      "title": "CPU, in cores",
-      "description": "The server has 3 cores.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
       },
+      "description": "The server has 3 cores.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#338ced",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sidekiq"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#e76624",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resque"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#00a888",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "clock"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#d28e05",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "metrics"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#e24d8b",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mongo"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#0aac23",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "redis"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#9887ef",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "alloy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#eb6263",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
       "gridPos": {
-        "x": 0,
-        "y": 32,
+        "h": 8,
         "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 32
+      },
+      "id": 14,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "targets": [
         {
@@ -851,19 +926,28 @@
           "refId": "A"
         }
       ],
+      "title": "CPU, in cores",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Working set, which excludes cache the kernel can drop.",
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "min": 0,
           "custom": {
-            "lineWidth": 2,
             "fillOpacity": 0,
+            "lineWidth": 2,
             "showPoints": "never",
             "spanNulls": 180000,
             "stacking": {
               "mode": "none"
             }
-          }
+          },
+          "min": 0,
+          "unit": "bytes"
         },
         "overrides": [
           {
@@ -875,8 +959,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
+                  "fixedColor": "#338ced",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -890,8 +974,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
+                  "fixedColor": "#e76624",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -905,8 +989,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#00a888"
+                  "fixedColor": "#00a888",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -920,8 +1004,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d28e05"
+                  "fixedColor": "#d28e05",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -935,8 +1019,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e24d8b"
+                  "fixedColor": "#e24d8b",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -950,8 +1034,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#0aac23"
+                  "fixedColor": "#0aac23",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -965,8 +1049,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9887ef"
+                  "fixedColor": "#9887ef",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -980,44 +1064,35 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#eb6263"
+                  "fixedColor": "#eb6263",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "id": 15,
       "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
         "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "right",
           "calcs": [
             "lastNotNull",
             "max"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
-      }
-    },
-    {
-      "id": 15,
-      "type": "timeseries",
-      "title": "Memory in use",
-      "description": "Working set, which excludes cache the kernel can drop.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 32,
-        "w": 12,
-        "h": 8
       },
       "targets": [
         {
@@ -1030,32 +1105,54 @@
           "refId": "A"
         }
       ],
+      "title": "Memory in use",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "id": 16,
+      "panels": [],
+      "title": "Servers",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Both servers have 2.4 GB.",
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
-          "min": 0,
           "custom": {
-            "lineWidth": 2,
             "fillOpacity": 0,
+            "lineWidth": 2,
             "showPoints": "never",
             "spanNulls": 180000,
             "stacking": {
               "mode": "none"
             }
-          }
+          },
+          "min": 0,
+          "unit": "bytes"
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "web"
+              "options": "production"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
+                  "fixedColor": "#338ced",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1063,153 +1160,38 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "sidekiq"
+              "options": "grafana"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "resque"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#00a888"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "clock"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d28e05"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "metrics"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e24d8b"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "mongo"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#0aac23"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "redis"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9887ef"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "alloy"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#eb6263"
+                  "fixedColor": "#e76624",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 41
+      },
+      "id": 17,
       "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
         }
-      }
-    },
-    {
-      "id": 16,
-      "type": "row",
-      "title": "Servers",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 40,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 17,
-      "type": "timeseries",
-      "title": "Memory available",
-      "description": "Both servers have 2.4 GB.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 41,
-        "w": 8,
-        "h": 8
       },
       "targets": [
         {
@@ -1222,19 +1204,28 @@
           "refId": "A"
         }
       ],
+      "title": "Memory available",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Pages read back in and written out. Short bursts during deploys are normal; sustained activity means the server is short of memory.",
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
-          "min": 0,
           "custom": {
-            "lineWidth": 2,
             "fillOpacity": 0,
+            "lineWidth": 2,
             "showPoints": "never",
             "spanNulls": 180000,
             "stacking": {
               "mode": "none"
             }
-          }
+          },
+          "min": 0,
+          "unit": "Bps"
         },
         "overrides": [
           {
@@ -1246,8 +1237,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
+                  "fixedColor": "#338ced",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1261,41 +1252,32 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
+                  "fixedColor": "#e76624",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 41
+      },
+      "id": 18,
       "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
         }
-      }
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "Swap activity",
-      "description": "Pages read back in and written out. Short bursts during deploys are normal; sustained activity means the server is short of memory.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 41,
-        "w": 8,
-        "h": 8
       },
       "targets": [
         {
@@ -1308,19 +1290,29 @@
           "refId": "A"
         }
       ],
+      "title": "Swap activity",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "description": "Share of all cores.",
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
-          "min": 0,
           "custom": {
-            "lineWidth": 2,
             "fillOpacity": 0,
+            "lineWidth": 2,
             "showPoints": "never",
             "spanNulls": 180000,
             "stacking": {
               "mode": "none"
             }
-          }
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
         },
         "overrides": [
           {
@@ -1332,8 +1324,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
+                  "fixedColor": "#338ced",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1347,41 +1339,32 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
+                  "fixedColor": "#e76624",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 41
+      },
+      "id": 19,
       "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
         }
-      }
-    },
-    {
-      "id": 19,
-      "type": "timeseries",
-      "title": "CPU in use",
-      "description": "Share of all cores.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 41,
-        "w": 8,
-        "h": 8
       },
       "targets": [
         {
@@ -1394,66 +1377,84 @@
           "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "spanNulls": 180000,
-            "stacking": {
-              "mode": "none"
-            }
-          },
-          "max": 1
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "production"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "grafana"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        }
-      }
+      "title": "CPU in use",
+      "type": "timeseries"
     }
-  ]
+  ],
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "tags": [
+    "treestats"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "name": "prometheus",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "type": "datasource"
+      },
+      {
+        "current": {},
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "name": "tempo",
+        "options": [],
+        "query": "tempo",
+        "refresh": 1,
+        "regex": "",
+        "type": "datasource"
+      },
+      {
+        "current": {
+          "text": "1s",
+          "value": "1s"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Slow threshold",
+        "multi": false,
+        "name": "slow",
+        "options": [
+          {
+            "selected": false,
+            "text": "100ms",
+            "value": "100ms"
+          },
+          {
+            "selected": false,
+            "text": "500ms",
+            "value": "500ms"
+          },
+          {
+            "selected": true,
+            "text": "1s",
+            "value": "1s"
+          },
+          {
+            "selected": false,
+            "text": "5s",
+            "value": "5s"
+          }
+        ],
+        "query": "100ms,500ms,1s,5s",
+        "type": "custom"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "TreeStats production",
+  "uid": "treestats-production",
+  "version": 1
 }
