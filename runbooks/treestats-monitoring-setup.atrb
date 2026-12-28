@@ -1,0 +1,978 @@
+id: 16139333-611e-467a-a683-e0ea85005044
+name: Monitor treestats.net with Prometheus and Tempo
+version: 1
+forkedFrom:
+content:
+- id: 55573d8f-92f6-4ad3-adea-a962bcf28d69
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 1
+    isToggleable: false
+  content:
+  - type: text
+    text: Monitor treestats.net with Prometheus and Tempo
+    styles: {}
+  children: []
+- id: d32d27ad-5f5d-4198-a64f-bc28d5bcbb7f
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Replaces New Relic with Prometheus (metrics) and Tempo (traces), viewed in the existing Grafana at stats.treestats.net. Alloy on the production host pushes everything to the Grafana host over Tailscale, so no metrics port is public. Based on the plan at https://claude.ai/artifact/E5J8LRPNMARqUv1swwDjK4, adjusted for what was found on the servers on 2026-12-28.
+    styles: {}
+  children: []
+- id: a0155665-9cca-4d42-a14a-3c5dbf751ef3
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Run the sections in order. Every script can be run again safely. Sentry is not affected.
+    styles: {}
+  children: []
+- id: ac78244b-bde7-46b6-a902-7ecedb6c4d7a
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Configuration
+    styles: {}
+  children: []
+- id: b6492ef4-7607-4663-a85a-6dd3c0739e30
+  type: var
+  props:
+    name: admin_user
+    value: bryce
+  children: []
+- id: 27e3494b-5372-4d81-a92c-a8dc7052c98c
+  type: var
+  props:
+    name: app_host
+    value: treestats.net
+  children: []
+- id: 46cf753c-2579-4005-a533-a45692afa94e
+  type: var
+  props:
+    name: grafana_host
+    value: znc.treestats.net
+  children: []
+- id: 348ac49c-b203-46d5-a5ec-4d469e5668ab
+  type: var
+  props:
+    name: grafana_ts_ip
+    value: 100.124.189.67
+  children: []
+- id: 49493316-51b4-4c6e-aa35-84be218fb7d4
+  type: var
+  props:
+    name: app_name
+    value: treestats-production
+  children: []
+- id: 50c18bf9-dbdd-4027-a16f-6d71ea788201
+  type: var
+  props:
+    name: prometheus_version
+    value: v3.17.0
+  children: []
+- id: 8db8066f-a927-48fa-a040-b54e0e7bd2fe
+  type: var
+  props:
+    name: tempo_version
+    value: 2.10.11
+  children: []
+- id: 3aeace1c-669d-4185-a202-378ef5979790
+  type: var
+  props:
+    name: node_exporter_version
+    value: v1.13.1
+  children: []
+- id: 5b0dd479-4671-454a-a683-6bdc17e25ec0
+  type: var
+  props:
+    name: alloy_version
+    value: v1.23.0
+  children: []
+- id: 32379a27-63f2-4cf4-a0a6-c20abb32aec5
+  type: var
+  props:
+    name: metrics_retention
+    value: 15d
+  children: []
+- id: 7acd6521-277d-4118-abce-6dcb48a5fcf5
+  type: var
+  props:
+    name: traces_retention
+    value: 72h
+  children: []
+- id: 2d8cb3af-65ec-4b5f-a2f1-ae884af2c3c6
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Differences from the plan
+    styles: {}
+  children: []
+- id: 13b08306-faab-4ce3-ac8b-f1f36495d430
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Memory: each host has 2.4 GB in total. On 2026-12-28 the Grafana host had about 1.06 GB available and the production host about 0.6 GB, below the plan''s 2 GB guideline. Retention is therefore 15 days of metrics and 3 days of traces instead of 30 and 7, and every container has a hard memory limit. Resize the hosts before raising either.'
+    styles: {}
+  children: []
+- id: d59e68ad-f672-4eb0-ada0-a95ece149dae
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Containers: Docker 29 on production uses the containerd image store, so Alloy''s container metrics need containerd_host and the moby namespace set.'
+    styles: {}
+  children: []
+- id: a9312521-705b-4a27-a8f6-866ff2660352
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Alloy: per-container disk usage is turned off and swap is disabled for its container. With the defaults it thrashed swap on production. Host disk space is still collected.'
+    styles: {}
+  children: []
+- id: 8800a139-13de-4498-a3a0-6802d46b6591
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Deploys: production deploys when main is pushed to GitHub, not by git push dokku.'
+    styles: {}
+  children: []
+- id: 76b00915-656d-4623-af64-19d29e72d8bb
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'New Relic: it has no license key on production and its agent was failing with 401 errors, so there is nothing to compare against. It is removed in the same deploy that adds the new instrumentation.'
+    styles: {}
+  children: []
+- id: ccc3ac67-3320-4c5a-a9d1-cb777f5d6524
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Tracing: only the web process is instrumented, using the individual Rack, Sinatra, Redis and Net::HTTP gems. The Mongo driver has built-in tracing, which lib/observability.rb turns on; the separate Mongo instrumentation gem does nothing with this driver version. Query text is left out of Mongo traces.'
+    styles: {}
+  children: []
+- id: 64e100e3-0252-47c8-a255-02f369b216aa
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Dashboards: requests that match no route are labelled unmatched, not other.'
+    styles: {}
+  children: []
+- id: f1d086b3-423c-48f8-a8f8-004aa2c69e1c
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: 'Phase 1: Tailscale'
+    styles: {}
+  children: []
+- id: 64738795-0751-4616-a08d-19e25444b529
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Both hosts are already in the same tailnet. By hand: in the Tailscale admin console, choose Disable key expiry for racknerd-3b542d and treestats-production-1. Otherwise monitoring stops when a key expires.'
+    styles: {}
+  children: []
+- id: 82879eef-276d-4505-a005-f2e8d80da242
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.grafana_host }}"
+    port: 22
+  children: []
+- id: 595fcc18-607e-4979-a284-21f8a27e1791
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Make Docker wait for Tailscale at boot
+    code: |
+      set -euo pipefail
+
+      # Published ports bind to the Tailscale address, which must exist before Docker starts.
+      test "$(tailscale ip -4)" = "{{ var.grafana_ts_ip }}"
+      sudo mkdir -p /etc/systemd/system/docker.service.d
+      sudo tee /etc/systemd/system/docker.service.d/tailscale.conf >/dev/null <<'EOF'
+      [Unit]
+      Wants=tailscaled.service
+      After=tailscaled.service
+
+      [Service]
+      ExecStartPre=/bin/sh -c 'for i in $(seq 30); do tailscale ip -4 && exit 0; sleep 1; done; exit 0'
+      EOF
+      sudo systemctl daemon-reload
+      systemctl cat docker.service | grep -A3 tailscale.conf
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 060aa7b3-0e1d-4d9e-a14d-3a40cd273a2b
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.app_host }}"
+    port: 22
+  children: []
+- id: feaeafad-24b4-424b-a825-0f87e838a2af
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Check the tailnet path
+    code: |
+      set -euo pipefail
+
+      tailscale ping --c 3 {{ var.grafana_ts_ip }}
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 6b9f955a-64b7-440d-a89f-84b719e8da8b
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: 'Phase 2: Prometheus and Tempo on the Grafana host'
+    styles: {}
+  children: []
+- id: 1b7260fb-a821-44a1-a1b7-ab2f49e33069
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Always keep the Tailscale address in ports. Neither service has a login, and Docker's published ports bypass ufw.
+    styles: {}
+  children: []
+- id: aa557496-bc67-4c35-a4de-8201694e2b9c
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.grafana_host }}"
+    port: 22
+  children: []
+- id: 81805a73-eaf4-491d-ab27-233f2a574dba
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Back up Grafana
+    code: |
+      set -euo pipefail
+
+      # SQLite may be mid-write, so stop Grafana for the few seconds the copy takes.
+      sudo install -d -m 700 /var/backups/grafana
+      out=/var/backups/grafana/grafana-$(date +%Y%m%d-%H%M%S).tar.gz
+      trap 'dokku ps:start stats >/dev/null && echo "Grafana restarted"' EXIT
+      dokku ps:stop stats
+      sudo tar -czf "$out" -C /var/lib/dokku/data/storage grafana
+      sudo tar -tzf "$out" grafana/grafana.db
+      sudo ls -lh "$out"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 0df783e5-03fc-43b1-a486-3b66e2f56b8f
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Write the monitoring configuration
+    code: |
+      set -euo pipefail
+
+      sudo mkdir -p /opt/monitoring
+      sudo tee /opt/monitoring/compose.yml >/dev/null <<'EOF'
+      services:
+        prometheus:
+          image: prom/prometheus:{{ var.prometheus_version }}
+          restart: unless-stopped
+          mem_limit: 350m
+          environment:
+            GOMEMLIMIT: 300MiB
+          command:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time={{ var.metrics_retention }}
+            - --storage.tsdb.retention.size=5GB
+            - --web.enable-remote-write-receiver
+          ports: ["{{ var.grafana_ts_ip }}:9090:9090"]
+          volumes:
+            - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - prom:/prometheus
+        tempo:
+          image: grafana/tempo:{{ var.tempo_version }}
+          restart: unless-stopped
+          mem_limit: 350m
+          environment:
+            GOMEMLIMIT: 300MiB
+          user: root
+          command: -config.file=/etc/tempo.yml
+          ports:
+            - "{{ var.grafana_ts_ip }}:4318:4318"
+            - "{{ var.grafana_ts_ip }}:3200:3200"
+          volumes:
+            - ./tempo.yml:/etc/tempo.yml:ro
+            - tempo:/var/tempo
+        node-exporter:
+          image: prom/node-exporter:{{ var.node_exporter_version }}
+          restart: unless-stopped
+          mem_limit: 40m
+          pid: host
+          command: --path.rootfs=/host
+          volumes: ["/:/host:ro,rslave"]
+      volumes:
+        prom: {}
+        tempo: {}
+      EOF
+      sudo tee /opt/monitoring/prometheus.yml >/dev/null <<'EOF'
+      global:
+        scrape_interval: 60s
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: ["localhost:9090"]
+        - job_name: node
+          static_configs:
+            - targets: ["node-exporter:9100"]
+              labels:
+                host: grafana
+      EOF
+      sudo tee /opt/monitoring/tempo.yml >/dev/null <<'EOF'
+      server:
+        http_listen_port: 3200
+      distributor:
+        receivers:
+          otlp:
+            protocols:
+              http:
+                endpoint: "0.0.0.0:4318"
+      compactor:
+        compaction:
+          block_retention: {{ var.traces_retention }}
+      storage:
+        trace:
+          backend: local
+          local:
+            path: /var/tempo/blocks
+          wal:
+            path: /var/tempo/wal
+      usage_report:
+        reporting_enabled: false
+      EOF
+      cd /opt/monitoring
+      sudo docker compose config --quiet
+      sudo docker run --rm -v /opt/monitoring/prometheus.yml:/p.yml:ro --entrypoint promtool prom/prometheus:{{ var.prometheus_version }} check config /p.yml
+      sudo docker run --rm -v /opt/monitoring/tempo.yml:/etc/tempo.yml:ro grafana/tempo:{{ var.tempo_version }} -config.file=/etc/tempo.yml -config.verify=true
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 61ff7b27-8262-4f4e-a476-40624d8e514d
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Start Prometheus and Tempo
+    code: |
+      set -euo pipefail
+
+      cd /opt/monitoring
+      sudo docker compose up -d
+      for url in http://{{ var.grafana_ts_ip }}:9090/-/ready http://{{ var.grafana_ts_ip }}:3200/ready; do
+        for i in $(seq 45); do curl -fsS -m 3 "$url" && break; [ "$i" -lt 45 ] || exit 1; sleep 2; done
+      done
+      sudo docker compose ps
+      free -m
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 39b71804-ca54-4231-a4fd-79c4100eaf14
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Check Grafana's container can reach both
+    code: |
+      set -euo pipefail
+
+      for url in http://{{ var.grafana_ts_ip }}:9090/-/ready http://{{ var.grafana_ts_ip }}:3200/ready; do
+        sudo docker exec stats.web.1 curl -fsS -m 5 "$url"
+      done
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: d059cbcc-048e-4939-ac4d-2bd27a41b075
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.app_host }}"
+    port: 22
+  children: []
+- id: 844ce732-ecbb-405f-a5f4-bd22a522063f
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Check both are reachable from production
+    code: |
+      set -euo pipefail
+
+      curl -fsS -m 5 http://{{ var.grafana_ts_ip }}:9090/-/ready
+      curl -fsS -m 5 http://{{ var.grafana_ts_ip }}:3200/ready
+      # The public address must refuse all three ports.
+      public=$(getent ahostsv4 {{ var.grafana_host }} | awk 'NR==1{print $1}')
+      for port in 9090 3200 4318; do
+        if timeout 5 bash -c "</dev/tcp/$public/$port" 2>/dev/null; then echo "ERROR: $port is public" >&2; exit 1; fi
+        echo "$port is closed on $public"
+      done
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: fca2fbf9-c2ba-4ae4-ac8d-3935ca46ffdd
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'By hand, in Grafana under Connections, Data sources: add Prometheus at http://100.124.189.67:9090 and Tempo at http://100.124.189.67:3200, then choose Save & test on each.'
+    styles: {}
+  children: []
+- id: 3e22b77b-8de2-4a0a-a3cf-f0fa0499bcab
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 258507cf-a568-4e9c-aadc-735556a6643d
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: 'Phase 3: Alloy on the production host'
+    styles: {}
+  children: []
+- id: f3037e9e-b2b1-4f7d-a326-b5c7959c2737
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: Alloy runs privileged to read other containers' usage, which is close to root on the host. Do not publish its ports. Scrape errors for the metrics process are expected until Phase 4.
+    styles: {}
+  children: []
+- id: bb5d7c7d-0f72-4a9e-a97c-79ea5306f46d
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.app_host }}"
+    port: 22
+  children: []
+- id: 5bacce76-f8d2-4b8c-af5b-46702e3a6e18
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Write the Alloy configuration
+    code: |
+      set -euo pipefail
+
+      sudo mkdir -p /etc/alloy
+      sudo tee /etc/alloy/config.alloy >/dev/null <<'EOF'
+      prometheus.exporter.unix "host" {
+        rootfs_path = "/rootfs"
+        procfs_path = "/rootfs/proc"
+        sysfs_path  = "/rootfs/sys"
+      }
+      prometheus.exporter.cadvisor "docker" {
+        docker_only          = true
+        containerd_host      = "/var/run/containerd/containerd.sock"
+        containerd_namespace = "moby"
+        // Disk usage walks every container filesystem, which floods the memory limit
+        // with kernel cache and makes Alloy thrash.
+        disabled_metrics     = ["disk"]
+      }
+
+      prometheus.scrape "host" {
+        targets    = prometheus.exporter.unix.host.targets
+        forward_to = [prometheus.remote_write.grafana.receiver]
+      }
+      prometheus.scrape "containers" {
+        targets    = prometheus.exporter.cadvisor.docker.targets
+        forward_to = [prometheus.remote_write.grafana.receiver]
+      }
+      prometheus.scrape "app" {
+        targets    = [{"__address__" = "{{ var.app_name }}.metrics:9394", "app" = "{{ var.app_name }}"}]
+        forward_to = [prometheus.remote_write.grafana.receiver]
+      }
+      prometheus.remote_write "grafana" {
+        external_labels = {
+          host = "production",
+        }
+        endpoint {
+          url = "http://{{ var.grafana_ts_ip }}:9090/api/v1/write"
+        }
+      }
+
+      otelcol.receiver.otlp "app" {
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces = [otelcol.processor.batch.default.input]
+        }
+      }
+      otelcol.processor.batch "default" {
+        output {
+          traces = [otelcol.exporter.otlphttp.tempo.input]
+        }
+      }
+      otelcol.exporter.otlphttp "tempo" {
+        client {
+          endpoint = "http://{{ var.grafana_ts_ip }}:4318"
+        }
+      }
+      EOF
+      sudo docker run --rm -v /etc/alloy/config.alloy:/etc/alloy/config.alloy:ro grafana/alloy:{{ var.alloy_version }} validate /etc/alloy/config.alloy
+      echo "Configuration is valid"
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: c0ec9762-9abd-40d8-a90a-123a07aa167b
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Start Alloy
+    code: |
+      set -euo pipefail
+
+      dokku network:exists monitoring >/dev/null 2>&1 || dokku network:create monitoring
+      sudo docker rm -f alloy >/dev/null 2>&1 || true
+      sudo docker run -d --name alloy --restart unless-stopped \
+        --network monitoring --privileged \
+        --memory 250m --memory-swap 250m -e GOMEMLIMIT=200MiB \
+        --log-opt max-size=10m --log-opt max-file=3 \
+        -v /etc/alloy/config.alloy:/etc/alloy/config.alloy:ro \
+        -v alloy-data:/var/lib/alloy/data \
+        -v /:/rootfs:ro -v /var/run:/var/run:ro -v /sys:/sys:ro \
+        -v /var/lib/docker:/var/lib/docker:ro -v /dev/disk:/dev/disk:ro \
+        grafana/alloy:{{ var.alloy_version }} run --disable-reporting --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+      sleep 20
+      sudo docker logs --since 1m alloy 2>&1 | grep -E 'level=(error|warn)' | tail -20 || true
+      sudo docker stats --no-stream alloy
+      free -m
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: dbfe6540-d387-46b7-a6ab-1cd64fa1f79c
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Check host and container metrics arrive
+    code: |
+      set -euo pipefail
+
+      query() { curl -fsS -m 10 -G http://{{ var.grafana_ts_ip }}:9090/api/v1/query --data-urlencode "query=$1"; echo; }
+      for i in $(seq 12); do
+        if query 'node_memory_MemAvailable_bytes{host="production"}' | grep -q '"value"' &&
+           query 'container_memory_working_set_bytes{name=~"{{ var.app_name }}.*"}' | grep -q '"value"'; then
+          query 'count by (name) (container_memory_working_set_bytes{name!=""})'
+          exit 0
+        fi
+        sleep 10
+      done
+      echo "ERROR: host or named container metrics are missing" >&2
+      exit 1
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 2f25259b-c5ec-457f-abb4-403a73fd3aa2
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: 'Phase 4: Instrument and deploy the app'
+    styles: {}
+  children: []
+- id: 786d1ded-e6ea-4213-ac61-b2466750a32e
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'The code is on the monitoring-prometheus-tempo branch: OpenTelemetry tracing and prometheus_exporter middleware, active only in production, a metrics process in the Procfile, and New Relic removed. Prepare Dokku first, then merge the branch; pushing main deploys it.'
+    styles: {}
+  children: []
+- id: 31a9cfc1-d999-48ae-a73b-61d0c3a563bd
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.app_host }}"
+    port: 22
+  children: []
+- id: 321c8de4-096f-458a-a151-8d2a349ea444
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Prepare Dokku
+    code: |
+      set -euo pipefail
+
+      # Takes effect on the next deploy.
+      dokku network:set {{ var.app_name }} attach-post-create monitoring
+      dokku config:set --no-restart {{ var.app_name }} \
+        PROMETHEUS_EXPORTER_HOST={{ var.app_name }}.metrics \
+        OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      dokku network:report {{ var.app_name }} | grep -i 'attach post create'
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: af690228-4977-41be-abe6-2bad3dee2715
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'By hand: open a pull request from monitoring-prometheus-tempo, merge it once CI passes, and wait for the deploy workflow to finish.'
+    styles: {}
+  children: []
+- id: 5928afdd-5fdd-4e93-a982-485b725f9f68
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 75166a5f-46bd-4210-a80e-a26ea8648287
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Start the metrics process
+    code: |
+      set -euo pipefail
+
+      dokku ps:scale {{ var.app_name }} metrics=1
+      dokku ps:report {{ var.app_name }} | grep -i running
+      curl -fsS -o /dev/null -w '/up returned %{http_code}\n' https://{{ var.app_host }}/up
+      free -m
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 5b4c6edd-ff91-4b3d-a314-dc1ea17310f1
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Check app metrics and traces arrive
+    code: |
+      set -euo pipefail
+
+      curl -fsS -o /dev/null https://{{ var.app_host }}/
+      for i in $(seq 18); do
+        metrics=$(curl -fsS -m 10 -G http://{{ var.grafana_ts_ip }}:9090/api/v1/query --data-urlencode 'query=sum by (action) (ruby_http_requests_total{app="{{ var.app_name }}"})')
+        traces=$(curl -fsS -m 10 -G http://{{ var.grafana_ts_ip }}:3200/api/search --data-urlencode 'q={ resource.service.name = "{{ var.app_name }}" }' --data-urlencode limit=3)
+        if grep -q '"value"' <<<"$metrics" && grep -q traceID <<<"$traces"; then
+          printf '%s\n' "$metrics" "$traces"
+          exit 0
+        fi
+        sleep 10
+      done
+      echo "ERROR: app metrics or traces are missing" >&2
+      exit 1
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 95107537-72c9-4709-aeb5-97027523c5c8
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: 'Phase 5: Dashboard and alerts'
+    styles: {}
+  children: []
+- id: e2834d18-453a-4123-a418-de5be5e1a484
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: By hand, in Grafana, create one dashboard with these panels.
+    styles: {}
+  children: []
+- id: 73516e1d-0d70-450b-a052-1196736f38d4
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Requests per minute: sum(rate(ruby_http_requests_total{app="treestats-production"}[5m])) * 60'
+    styles: {}
+  children: []
+- id: fc1dd418-7a10-4eb1-a467-f01832648c21
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Ten slowest routes, by average seconds: topk(10, sum by (action) (rate(ruby_http_request_duration_seconds_sum{app="treestats-production"}[5m])) / sum by (action) (rate(ruby_http_request_duration_seconds_count{app="treestats-production"}[5m])))'
+    styles: {}
+  children: []
+- id: 763d5057-9cd7-4930-a089-0e7b0b0dbbc2
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'App CPU, in cores: sum by (name) (rate(container_cpu_usage_seconds_total{name=~"treestats-production.*"}[5m]))'
+    styles: {}
+  children: []
+- id: 9ae77412-b8ca-405f-a560-df8ae79d1034
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'App memory, in bytes: container_memory_working_set_bytes{name=~"treestats-production.*"}'
+    styles: {}
+  children: []
+- id: 44aa1cf4-30b9-4844-a503-42e8e6c89f39
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'Slow transactions (Tempo): { resource.service.name = "treestats-production" && kind = server && duration > 1s }'
+    styles: {}
+  children: []
+- id: b409fc44-6482-4a0b-a794-e0a2d268c0ed
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'First alerts, to adjust after a week: app metrics missing for 5 minutes; server errors above 5% of requests for 5 minutes; average response above 1 second for 10 minutes; available memory below 5% on either host for 10 minutes; disk below 15% free on either host. The plan suggested 10% for memory, but production normally runs close to that. Send a test alert and confirm it reaches you.'
+    styles: {}
+  children: []
+- id: a03dab74-dcb1-4eef-a74e-c9f992d8a797
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Final check
+    styles: {}
+  children: []
+- id: e8b91c68-8cf1-4edd-abfb-c7e987dc8d16
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: At a planned time, reboot the Grafana host and confirm that Prometheus and Tempo come back.
+    styles: {}
+  children: []
+- id: e344a4cb-9e8e-4d05-a0e5-b961615c2394
+  type: heading
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+    level: 2
+    isToggleable: false
+  content:
+  - type: text
+    text: Rollback
+    styles: {}
+  children: []
+- id: 4a023a5e-524c-413f-a900-5cb16fdf0da9
+  type: paragraph
+  props:
+    backgroundColor: default
+    textColor: default
+    textAlignment: left
+  content:
+  - type: text
+    text: 'App: revert the merge on main and let it deploy. Then run the app script below. Collection: stop Alloy, and stop the Grafana host''s services. None of this deletes stored data.'
+    styles: {}
+  children: []
+- id: d461dda3-9a30-4f6d-a2e0-069c876bd965
+  type: pause
+  props:
+    condition: ''
+    pauseIfTruthy: false
+  children: []
+- id: 6c8925f9-021f-421f-abb2-922cd43427d5
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.app_host }}"
+    port: 22
+  children: []
+- id: d0f0e6da-03f0-4144-a00a-072f56b51ac6
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Roll back the app settings and stop Alloy
+    code: |
+      set -euo pipefail
+
+      dokku ps:scale --skip-deploy {{ var.app_name }} metrics=0
+      dokku config:unset --no-restart {{ var.app_name }} PROMETHEUS_EXPORTER_HOST OTEL_EXPORTER_OTLP_ENDPOINT
+      dokku network:set {{ var.app_name }} attach-post-create
+      dokku ps:rebuild {{ var.app_name }}
+      sudo docker stop alloy
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []
+- id: 14d51d82-0abb-47cf-a9c3-203c4e91ddfb
+  type: ssh-connect
+  props:
+    userHost: ''
+    user: "{{ var.admin_user }}"
+    hostname: "{{ var.grafana_host }}"
+    port: 22
+  children: []
+- id: 583c5453-a006-4307-a5e9-956165bc256b
+  type: script
+  props:
+    interpreter: bash
+    outputVariable: ''
+    name: Stop Prometheus and Tempo
+    code: |
+      set -euo pipefail
+
+      cd /opt/monitoring
+      sudo docker compose stop
+    outputVisible: true
+    dependency: "{}"
+    terminalRows: 16
+  children: []

@@ -37,7 +37,6 @@ GEM
     drb (2.3.0)
     et-orbi (1.4.2)
       tzinfo
-    ffi (1.17.4)
     ffi (1.17.4-aarch64-linux-gnu)
     ffi (1.17.4-arm-linux-gnu)
     ffi (1.17.4-arm64-darwin)
@@ -54,6 +53,20 @@ GEM
       ffi (~> 1.0)
     globalid (1.5.0)
       activesupport (>= 6.1)
+    google-protobuf (4.37.1)
+      rake (~> 13.3)
+    google-protobuf (4.37.1-aarch64-linux-gnu)
+      rake (~> 13.3)
+    google-protobuf (4.37.1-arm64-darwin)
+      rake (~> 13.3)
+    google-protobuf (4.37.1-x86-linux-gnu)
+      rake (~> 13.3)
+    google-protobuf (4.37.1-x86_64-darwin)
+      rake (~> 13.3)
+    google-protobuf (4.37.1-x86_64-linux-gnu)
+      rake (~> 13.3)
+    googleapis-common-protos-types (1.25.0)
+      google-protobuf (~> 4.26)
     haml (7.5.2)
       prism (>= 1.1.0)
       temple (>= 0.8.2)
@@ -82,8 +95,6 @@ GEM
     mono_logger (1.1.2)
     multi_json (1.21.2)
     mustermann (3.1.1)
-    newrelic_rpm (10.10.0)
-      logger
     nio4r (2.8.1)
     nokogiri (1.19.8)
       mini_portile2 (~> 2.8.2)
@@ -100,6 +111,51 @@ GEM
       racc (~> 1.4)
     oj (3.17.8)
       bigdecimal (>= 3.0)
+    opentelemetry-api (1.12.0)
+      logger
+    opentelemetry-common (0.25.2)
+      opentelemetry-api (~> 1.0)
+    opentelemetry-exporter-otlp (0.37.1)
+      google-protobuf (>= 3.18)
+      googleapis-common-protos-types (~> 1.3)
+      opentelemetry-api (~> 1.1)
+      opentelemetry-common (~> 0.20)
+      opentelemetry-exporter-otlp-common (~> 0.3)
+      opentelemetry-sdk (~> 1.10)
+      opentelemetry-semantic_conventions
+    opentelemetry-exporter-otlp-common (0.6.0)
+      google-protobuf (>= 3.18)
+      googleapis-common-protos-types (~> 1.3)
+      opentelemetry-api (~> 1.1)
+      opentelemetry-common (~> 0.20)
+    opentelemetry-instrumentation-base (0.27.0)
+      opentelemetry-api (~> 1.7)
+      opentelemetry-common (~> 0.21)
+      opentelemetry-logs-api (~> 0.6)
+      opentelemetry-metrics-api (~> 0.9)
+      opentelemetry-registry (~> 0.1)
+    opentelemetry-instrumentation-net_http (0.30.0)
+      opentelemetry-instrumentation-base (~> 0.25)
+    opentelemetry-instrumentation-rack (0.32.0)
+      opentelemetry-instrumentation-base (~> 0.25)
+    opentelemetry-instrumentation-redis (0.29.1)
+      opentelemetry-instrumentation-base (~> 0.25)
+    opentelemetry-instrumentation-sinatra (0.31.0)
+      opentelemetry-instrumentation-rack (~> 0.29)
+    opentelemetry-logs-api (0.7.0)
+      opentelemetry-api (~> 1.0)
+    opentelemetry-metrics-api (0.10.0)
+      opentelemetry-api (~> 1.0)
+    opentelemetry-registry (0.6.3)
+      opentelemetry-api (~> 1.1)
+    opentelemetry-sdk (1.14.0)
+      logger
+      opentelemetry-api (~> 1.1)
+      opentelemetry-common (~> 0.20)
+      opentelemetry-registry (~> 0.2)
+      opentelemetry-semantic_conventions
+    opentelemetry-semantic_conventions (1.46.0)
+      opentelemetry-api (~> 1.0)
     ostruct (0.6.3)
     parallel (2.3.0)
     parser (3.3.14.0)
@@ -111,6 +167,8 @@ GEM
     prism (2.3.0-arm64-darwin)
     prism (2.3.0-x86_64-darwin)
     prism (2.3.0-x86_64-linux-gnu)
+    prometheus_exporter (2.3.1)
+      webrick
     pry (0.16.1)
       coderay (~> 1.1)
       method_source (~> 1.0)
@@ -234,6 +292,7 @@ GEM
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
     uri (1.1.3)
+    webrick (1.9.2)
 
 PLATFORMS
   aarch64-linux
@@ -251,10 +310,16 @@ DEPENDENCIES
   json
   minitest
   mongoid
-  newrelic_rpm
   nokogiri
   oj
+  opentelemetry-exporter-otlp
+  opentelemetry-instrumentation-net_http
+  opentelemetry-instrumentation-rack
+  opentelemetry-instrumentation-redis
+  opentelemetry-instrumentation-sinatra
+  opentelemetry-sdk
   ostruct (~> 0.6.1)
+  prometheus_exporter
   pry
   puma
   puma_worker_killer

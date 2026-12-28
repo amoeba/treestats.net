@@ -36,13 +36,23 @@ group :development do
 end
 
 group :production do
-  gem 'newrelic_rpm'
   gem 'sentry-resque'
   gem 'sentry-sidekiq'
 end
 
 # The Sentry specs need this too. Everything that uses it requires it explicitly.
 gem 'sentry-ruby', groups: [:production, :test], require: false
+
+# Monitoring. lib/observability.rb requires these explicitly, in the web process only.
+group :production, :test do
+  gem 'opentelemetry-exporter-otlp', require: false
+  gem 'opentelemetry-instrumentation-net_http', require: false
+  gem 'opentelemetry-instrumentation-rack', require: false
+  gem 'opentelemetry-instrumentation-redis', require: false
+  gem 'opentelemetry-instrumentation-sinatra', require: false
+  gem 'opentelemetry-sdk', require: false
+  gem 'prometheus_exporter', require: false
+end
 
 group :test do
   gem 'minitest'

@@ -27,5 +27,6 @@ map "/sidekiq" do
 end
 
 map "/" do
+  use Observability::RequestMetrics, instrument: :prepend if defined?(Observability)
   run TreeStats
 end

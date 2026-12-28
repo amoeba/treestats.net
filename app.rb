@@ -24,6 +24,12 @@ require_relative 'lib/upload_sampling'
 require 'sinatra/redis'
 require 'sinatra/cross_origin'
 
+# Tracing and metrics, for the web process on Dokku only. This must load after the
+# libraries it instruments and before the app class is defined.
+if ENV['RACK_ENV'] == 'production' && ENV['DYNO'].to_s.start_with?('web.')
+  require_relative 'lib/observability'
+end
+
 PumaWorkerKiller.enable_rolling_restart if ENV['RACK_ENV'] == 'production'
 
 %w[models routes helpers].each do |d|
@@ -123,10 +129,6 @@ class TreeStats < Sinatra::Base
     include AdminHelper
     include NewsHelper
     include UploadHelper
-  end
-
-  configure :production do
-    require 'newrelic_rpm'
   end
 
   not_found do
