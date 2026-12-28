@@ -222,6 +222,86 @@ describe "CharacterStory" do
     end
   end
 
+  describe "GET /:server/:name with missing stats" do
+    before do
+      Character.all.destroy
+      @payload = JSON.parse(File.read(File.expand_path('../../util/plugin/plugin_message.txt', __dir__)))
+      @payload.merge!('name' => 'Partial', 'server' => 'test', 'level' => 10)
+    end
+
+    def upload_and_get_page
+      without_env('TREESTATS_SECRET') { post '/', JSON.generate(@payload) }
+      assert_equal 200, last_response.status
+
+      get '/test/Partial'
+      assert_equal 200, last_response.status
+      last_response.body
+    end
+
+    def stat(body, name)
+      body[/<td class="attribs_name">#{name}<\/td>\s*<td class="attribs_base right">(.*?)<\/td>/m, 1]
+        .gsub(/<[^>]*>/, '').split.join(' ')
+    end
+
+    it "renders every stat of a complete character" do
+      body = upload_and_get_page
+
+      assert_equal '(10) 200', stat(body, 'Strength')
+      assert_equal '321 / 321', stat(body, 'Health')
+      assert_equal '446 / 446', stat(body, 'Stamina')
+    end
+
+    # The plugin sometimes sends "??" in place of a name it could not read.
+    it "leaves health blank when it was uploaded as ??" do
+      @payload['vitals'] = {
+        '??' => { 'name' => '??', 'base' => 28 },
+        'stamina' => { 'name' => 'Stamina', 'base' => 55 },
+        'mana' => { 'name' => 'Mana', 'base' => 10 }
+      }
+      body = upload_and_get_page
+
+      assert_equal '', stat(body, 'Health')
+      assert_equal '55 / 55', stat(body, 'Stamina')
+      assert_equal '10 / 10', stat(body, 'Mana')
+    end
+
+    it "leaves an attribute blank when it was uploaded as ??" do
+      @payload['attribs']['??'] = @payload['attribs'].delete('strength')
+      body = upload_and_get_page
+
+      assert_equal '', stat(body, 'Strength')
+      assert_equal '(60) 250', stat(body, 'Endurance')
+    end
+
+    it "renders a skill uploaded as ??" do
+      @payload['skills'] = {
+        '??' => { 'name' => '??', 'base' => 7, 'training' => 'Trained' },
+        'run' => { 'name' => 'run', 'base' => 60, 'training' => 'Trained' }
+      }
+      body = upload_and_get_page
+
+      assert_includes body, '<td class="skill_name">??</td>'
+      assert_includes body, '<td class="skill_name">Run</td>'
+    end
+
+    %w[attribs vitals skills level total_xp].each do |field|
+      it "renders the remaining stats without #{field}" do
+        @payload.delete(field)
+        body = upload_and_get_page
+
+        assert_equal(field == 'attribs' ? '' : '(10) 200', stat(body, 'Strength'))
+        assert_equal(field == 'vitals' ? '' : '321 / 321', stat(body, 'Health'))
+        assert_equal field != 'skills', body.include?('<td class="skill_name">Magic Defense</td>')
+      end
+    end
+
+    it "still shows characters without any stats as stubs" do
+      %w[attribs vitals skills].each { |field| @payload.delete(field) }
+
+      assert_includes upload_and_get_page, "This character is a stub."
+    end
+  end
+
   describe "Character.to_json" do
     it "filters out id, ip_address and upload_source" do
       post('/', '{"name" : "player", "server" : "test", "ip_address": "127.0.0.1"}')
