@@ -81,6 +81,28 @@ namespace :characters do
     Character.ensure_indexes!
     puts 'Character indexes ensured.'
   end
+
+  desc 'List stored characters with a garbled vital (SAVE=1 patches them)'
+  task :patch_vitals do
+    require './app'
+    save = ENV['SAVE'] == '1'
+    patched = skipped = 0
+
+    Character.patch_garbled_vitals(save: save) do |character, vitals|
+      label = "#{character.server}/#{character.name}"
+      if vitals
+        patched += 1
+        name = (vitals.keys - character.vitals.keys).first
+        puts "#{label}: ?? is #{name} (#{vitals[name]['base']})"
+      else
+        skipped += 1
+        puts "#{label}: can't tell which vital ?? is"
+      end
+    end
+
+    puts "#{save ? 'Patched' : 'Would patch'} #{patched}, skipped #{skipped}."
+    puts 'Run again with SAVE=1 to save.' if patched.positive? && !save
+  end
 end
 
 namespace :admin do

@@ -89,6 +89,22 @@ class Character
     create_indexes
   end
 
+  # Names the garbled vital on stored characters where it can be identified, and
+  # yields each character with its new vitals (nil if they can't be recovered).
+  # Only writes when save is true. Leaves the last-updated time alone, and skips a
+  # character whose vitals changed in the meantime.
+  def self.patch_garbled_vitals(save: false)
+    unscoped.where("vi.??" => { "$exists" => true }).each do |character|
+      patched = CharacterHelper.recover_vital(character.vitals)
+      patched = nil if patched.key?("??")
+      if save && patched
+        result = collection.update_one({ _id: character.id, vi: character.vitals }, { "$set" => { vi: patched } })
+        next if result.modified_count.zero?
+      end
+      yield character, patched
+    end
+  end
+
   # Upload payload groups, by the shape each field expects. UploadPayload
   # validates according to these groups; anything not listed is never set from
   # a payload. Every model field must appear in exactly one group or in
