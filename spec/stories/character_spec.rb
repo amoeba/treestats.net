@@ -273,12 +273,15 @@ describe "CharacterStory" do
       assert_equal '(60) 250', stat(body, 'Endurance')
     end
 
-    it "renders a skill uploaded as ??" do
-      @payload['skills'] = {
+    it "renders a stored skill named ??" do
+      upload_and_get_page
+      Character.find_by(name: 'Partial', server: 'test').set(skills: {
         '??' => { 'name' => '??', 'base' => 7, 'training' => 'Trained' },
         'run' => { 'name' => 'run', 'base' => 60, 'training' => 'Trained' }
-      }
-      body = upload_and_get_page
+      })
+      get '/test/Partial'
+      assert_equal 200, last_response.status
+      body = last_response.body
 
       assert_includes body, '<td class="skill_name">??</td>'
       assert_includes body, '<td class="skill_name">Run</td>'
