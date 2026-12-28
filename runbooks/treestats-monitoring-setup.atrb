@@ -877,7 +877,7 @@ content:
     textAlignment: left
   content:
   - type: text
-    text: 'First alerts, to adjust after a week: app metrics missing for 5 minutes; server errors above 5% of requests for 5 minutes; average response above 1 second for 10 minutes; available memory below 5% on either host for 10 minutes; disk below 15% free on either host. The plan suggested 10% for memory, but production normally runs close to that. Send a test alert and confirm it reaches you.'
+    text: The alert rules are grafana/alerts/treestats.json, and the same push installs them. First add a contact point named Discord in Grafana under Alerting, Contact points, and test it. The memory alert is set at 5% rather than the plan's 10%, because production normally runs with little to spare. Adjust the thresholds after a week of normal data.
     styles: {}
   children: []
 - id: a03dab74-dcb1-4eef-a74e-c9f992d8a797
