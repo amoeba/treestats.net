@@ -287,7 +287,7 @@ describe "AdminStory" do
   end
 
   describe "GET /admin" do
-    it "links to news and server administration without loading poll data" do
+    it "links to news, server, and email administration without loading poll data" do
       original_targets = DataPoller.method(:targets)
       DataPoller.define_singleton_method(:targets) { raise 'Landing page must not load polling data' }
       sign_in_admin
@@ -297,6 +297,7 @@ describe "AdminStory" do
       assert_equal 200, last_response.status
       assert_includes last_response.body, 'href="/admin/news"'
       assert_includes last_response.body, 'href="/admin/servers"'
+      assert_includes last_response.body, 'href="/admin/email"'
       refute_includes last_response.body, 'Configured interval:'
       refute_includes last_response.body, 'name="server"'
     ensure
@@ -320,6 +321,132 @@ describe "AdminStory" do
       assert_includes last_response.headers['Cache-Control'], 'no-store'
     end
 
+  end
+
+  describe "admin email tester" do
+    def with_deliver_stub(result: 're_msg_123', error: nil)
+      calls = []
+      original = MailHelper.method(:deliver)
+      MailHelper.define_singleton_method(:deliver) do |**kwargs|
+        calls << kwargs
+        raise error if error
+        result
+      end
+
+      yield calls
+    ensure
+      MailHelper.define_singleton_method(:deliver, original)
+    end
+
+    it "is hidden from anonymous visitors" do
+      get '/admin/email'
+      assert_equal 404, last_response.status
+
+      post '/admin/email', to: 'bryce@example.com', subject: 'Hi', body: 'Hello'
+      assert_equal 404, last_response.status
+    end
+
+    it "shows the form and configured sender to an admin" do
+      sign_in_admin
+
+      with_env('MAIL_FROM' => 'TreeStats <support@treestats.net>') do
+        get '/admin/email'
+      end
+
+      assert_equal 200, last_response.status
+      assert_includes last_response.body, '<body class="admin-panel-page">'
+      assert_includes last_response.body, 'name="to"'
+      assert_includes last_response.body, 'name="subject"'
+      assert_includes last_response.body, 'name="body"'
+      assert_includes last_response.body, 'name="authenticity_token"'
+      assert_includes last_response.body, 'TreeStats &lt;support@treestats.net&gt;'
+      assert_includes last_response.headers['Cache-Control'], 'no-store'
+    end
+
+    it "requires a valid CSRF token" do
+      sign_in_admin
+
+      get '/admin/email'
+      post '/admin/email', authenticity_token: 'wrong', to: 'bryce@example.com', subject: 'Hi', body: 'Hello'
+
+      assert_equal 403, last_response.status
+    end
+
+    it "sends a test email and reports the Resend message id" do
+      sign_in_admin
+
+      get '/admin/email'
+      token = extract_csrf
+
+      with_deliver_stub(result: 're_msg_123') do |calls|
+        post '/admin/email',
+             authenticity_token: token,
+             to: ' bryce@example.com ',
+             subject: 'Hello from TreeStats',
+             body: 'Test message body'
+
+        assert_equal 200, last_response.status
+        assert_equal 1, calls.length
+        assert_equal({
+          to: 'bryce@example.com',
+          subject: 'Hello from TreeStats',
+          body: 'Test message body'
+        }, calls.first)
+      end
+
+      assert_includes last_response.body, 'A test email was sent to bryce@example.com'
+      assert_includes last_response.body, 're_msg_123'
+    end
+
+    it "falls back to the default subject and body when they are blank" do
+      sign_in_admin
+
+      get '/admin/email'
+      token = extract_csrf
+
+      with_deliver_stub do |calls|
+        post '/admin/email', authenticity_token: token, to: 'bryce@example.com', subject: '  ', body: ' '
+
+        assert_equal 200, last_response.status
+        assert_equal({
+          to: 'bryce@example.com',
+          subject: AdminHelper::TEST_EMAIL_SUBJECT,
+          body: AdminHelper::TEST_EMAIL_BODY
+        }, calls.first)
+      end
+    end
+
+    it "rejects an invalid recipient without calling MailHelper" do
+      sign_in_admin
+
+      get '/admin/email'
+      token = extract_csrf
+
+      with_deliver_stub do |calls|
+        post '/admin/email', authenticity_token: token, to: 'not-an-address', subject: 'Hi', body: 'Hello'
+
+        assert_equal 422, last_response.status
+        assert_empty calls
+      end
+
+      assert_includes last_response.body, 'Enter a valid email address.'
+    end
+
+    it "shows delivery failures from MailHelper" do
+      sign_in_admin
+
+      get '/admin/email'
+      token = extract_csrf
+
+      with_deliver_stub(error: MailHelper::DeliveryError.new('Resend rejected the message (HTTP 403): domain is not verified')) do |_calls|
+        post '/admin/email', authenticity_token: token, to: 'bryce@example.com', subject: 'Hi', body: 'Hello'
+
+        assert_equal 502, last_response.status
+      end
+
+      assert_includes last_response.body, 'Email not sent:'
+      assert_includes last_response.body, 'domain is not verified'
+    end
   end
 
   describe "GET /admin/servers" do

@@ -4,6 +4,13 @@ module AdminHelper
   LOGIN_MIN_FILL_SECONDS = 1.5
   LOGIN_RATE_LIMIT_WINDOW = 3600
   LOGIN_RATE_LIMIT_MAX = 8
+  EMAIL_ADDRESS_PATTERN = /\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
+  TEST_EMAIL_SUBJECT = 'TreeStats email test'
+  TEST_EMAIL_BODY = 'This is a test email from treestats.net.'
+
+  def valid_email_address?(value)
+    EMAIL_ADDRESS_PATTERN.match?(value.to_s)
+  end
 
   def admin?
     !!session[:admin_user_id]
