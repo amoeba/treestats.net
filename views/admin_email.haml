@@ -1,0 +1,45 @@
+!!!
+%html{:lang => "en"}
+  %head
+    %meta{:charset => "utf-8"}
+    %meta{:name => "robots", :content => "noindex, nofollow, noarchive, nosnippet"}
+    %meta{:name => "referrer", :content => "no-referrer"}
+    %meta{:name => "viewport", :content => "width=device-width, initial-scale=1"}
+    %title Email administration
+    %link{:rel => "stylesheet", :href => stylesheet_path("admin")}
+  %body.admin-panel-page
+    %main.admin-panel
+      %nav{:"aria-label" => "Administration"}
+        %a{:href => "/admin"} Administration
+        %span /
+        %a{:href => "/admin/email"} Email
+      %h1 Email
+
+      %section
+        %h2 Send a test email
+        - if @sent_to
+          %p{:role => "status"}
+            %strong Sent.
+            = " A test email was sent to #{@sent_to}."
+            - if @message_id
+              = " Resend message id: #{@message_id}."
+        - if @error
+          %div.news-errors{:role => "alert"}
+            %strong Email not sent:
+            = @error
+        %p
+          Sends through Resend from
+          %code= @from_address
+          - unless @configured
+            %strong RESEND_API_KEY is not configured, so delivery will fail.
+
+        %form.email-editor{:method => "post", :action => "/admin/email"}
+          %input{:type => "hidden", :name => "authenticity_token", :value => csrf_token}
+          %label{:for => "email-to"} To
+          %input{:type => "email", :id => "email-to", :name => "to", :value => @to, :required => true}
+          %label{:for => "email-subject"} Subject
+          %input{:type => "text", :id => "email-subject", :name => "subject", :value => @subject, :required => true, :maxlength => 200}
+          %label{:for => "email-body"} Message
+          %textarea{:id => "email-body", :name => "body", :rows => 8, :required => true, :maxlength => 10000}= @body
+          %div.news-actions
+            %button{:type => "submit"} Send test email

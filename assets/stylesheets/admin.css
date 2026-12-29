@@ -278,15 +278,18 @@ body.admin-panel-page {
   border: 1px solid #444;
 }
 
-/* News management */
-.admin-panel .news-editor {
+/* News management and email composer */
+.admin-panel .news-editor,
+.admin-panel .email-editor {
   display: grid;
   align-items: start;
   max-width: 850px;
   gap: 0.75rem;
 }
 .news-editor input,
-.news-editor textarea {
+.news-editor textarea,
+.email-editor input,
+.email-editor textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 0.6rem;
@@ -296,12 +299,15 @@ body.admin-panel-page {
   color: #fff;
   font: inherit;
 }
-.news-editor textarea {
+.news-editor textarea,
+.email-editor textarea {
   resize: vertical;
   font-family: ui-monospace, monospace;
 }
-.news-editor label { font-weight: bold; }
-.news-editor p { margin: 0 0 0.5rem; color: #ccc; }
+.news-editor label,
+.email-editor label { font-weight: bold; }
+.news-editor p,
+.email-editor p { margin: 0 0 0.5rem; color: #ccc; }
 .news-actions,
 .news-pagination {
   display: flex;

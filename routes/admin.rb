@@ -110,6 +110,45 @@ module Sinatra
             redirect '/admin/servers'
           end
 
+          app.get '/admin/email/?' do
+            require_admin!
+
+            @from_address = MailHelper.from_address
+            @configured = MailHelper.configured?
+            @to = ''
+            @subject = AdminHelper::TEST_EMAIL_SUBJECT
+            @body = AdminHelper::TEST_EMAIL_BODY
+            haml :admin_email, layout: false
+          end
+
+          app.post '/admin/email/?' do
+            require_admin!
+            verify_csrf!
+
+            @from_address = MailHelper.from_address
+            @configured = MailHelper.configured?
+            @to = params['to'].to_s.strip
+            @subject = params['subject'].to_s.strip
+            @body = params['body'].to_s
+            @subject = AdminHelper::TEST_EMAIL_SUBJECT if @subject.empty?
+            @body = AdminHelper::TEST_EMAIL_BODY if @body.strip.empty?
+
+            if valid_email_address?(@to)
+              begin
+                @message_id = MailHelper.deliver(to: @to, subject: @subject, body: @body)
+                @sent_to = @to
+              rescue MailHelper::Error => error
+                @error = error.message
+                status 502
+              end
+            else
+              @error = 'Enter a valid email address.'
+              status 422
+            end
+
+            haml :admin_email, layout: false
+          end
+
           # Catch anything else under /admin before the /:server catch-all
           app.get '/admin/*' do
             halt 404
