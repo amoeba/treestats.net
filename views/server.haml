@@ -55,6 +55,12 @@
               Discord
             %td
               %a{:href => @details[:discord_url]}= @details[:discord_url]
+      %tr
+        %td
+          Uptime History
+        %td
+          - status_url = @details ? "https://servers.treestats.net/statuses/#{URI.encode_www_form_component(params[:server]).gsub('+', '%20')}" : "https://servers.treestats.net"
+          %a{:href => status_url} Uptime History
 
 - if @characters.count == 0
   %span No characters to display for this server which means no one is running TreeStats on the server :(.

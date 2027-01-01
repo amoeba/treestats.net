@@ -91,6 +91,22 @@ describe "ServerStory" do
     assert_equal [], JSON.parse(last_response.body)["observations"]
   end
 
+  it "links listed server detail pages to the uptime status monitor" do
+    get "/ACPrime"
+
+    assert last_response.ok?
+    assert_includes last_response.body, 'href="https://servers.treestats.net/statuses/ACPrime"'
+    assert_includes last_response.body, "Uptime History"
+  end
+
+  it "links the servers table to the uptime status monitor" do
+    get "/servers"
+
+    assert last_response.ok?
+    assert_includes last_response.body, ">Uptime<"
+    assert_includes last_response.body, "https://servers.treestats.net/statuses/"
+  end
+
   private
 
   def recent_counts_server
