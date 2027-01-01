@@ -25,6 +25,7 @@
         %th Connect
         %th Discord
         %th Website
+        %th Uptime
     %tbody
       - @servers.each do |server|
         %tr
@@ -47,6 +48,9 @@
             - if server[:website_url]
               %a{:href => server[:website_url]}
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="#fff" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V88H40V56Zm0,144H40V104H216v96Z"></path></svg>
+          %td
+            %a{:href => "https://servers.treestats.net/statuses/#{URI.encode_www_form_component(server[:name]).gsub('+', '%20')}", :title => "Uptime History"}
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="#fff" viewBox="0 0 256 256"><path d="M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.43-62.85A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z"></path></svg>
 
 %h3#retail
   %a{:href => "#retail" }Retail Servers
